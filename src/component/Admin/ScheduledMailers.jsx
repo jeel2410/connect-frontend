@@ -10,8 +10,9 @@ import {
   Mail,
   Send,
   Calendar,
-  Play,
-  Zap
+  MessageSquare,
+  Zap,
+  CheckCheck
 } from "lucide-react";
 import {
   getScheduledMailerStats,
@@ -19,10 +20,19 @@ import {
   sendTestScheduledMailer,
   getScheduledMailerSettings,
   updateScheduledMailerSettings,
-  triggerSundayCron,
   triggerProcessQueue
 } from "../../utils/adminApi";
 import { getCookie, getUserProfile } from "../../utils/auth";
+
+const DAYS_OF_WEEK = [
+  { label: "Sun", value: 0 },
+  { label: "Mon", value: 1 },
+  { label: "Tue", value: 2 },
+  { label: "Wed", value: 3 },
+  { label: "Thu", value: 4 },
+  { label: "Fri", value: 5 },
+  { label: "Sat", value: 6 }
+];
 
 const getDefaultTestEmail = () => {
   try {
@@ -34,26 +44,37 @@ const getDefaultTestEmail = () => {
 };
 
 const ScheduledMailers = () => {
+  const [totalVerifiedEmails, setTotalVerifiedEmails] = useState(0);
   const [stats, setStats] = useState({
     INCOMPLETE_PROFILE: { pending: 0, sent: 0, failed: 0 },
     CITY_INDUSTRY_SNAPSHOT: { pending: 0, sent: 0, failed: 0 },
-    OFFER_OF_THE_DAY: { pending: 0, sent: 0, failed: 0 }
+    OFFER_OF_THE_DAY: { pending: 0, sent: 0, failed: 0 },
+    ASK_SHARE: { pending: 0, sent: 0, failed: 0 }
   });
 
   const [settings, setSettings] = useState({
-    INCOMPLETE_PROFILE: { isEnabled: true, subject: "", body: "" },
-    CITY_INDUSTRY_SNAPSHOT: { isEnabled: true, subject: "", body: "" },
-    OFFER_OF_THE_DAY: { isEnabled: true, subject: "", body: "" }
+    INCOMPLETE_PROFILE: { isEnabled: true, daysOfWeek: [0], sendTime: "09:00", specificDate: "", subject: "", body: "" },
+    CITY_INDUSTRY_SNAPSHOT: { isEnabled: true, daysOfWeek: [0], sendTime: "10:00", specificDate: "", subject: "", body: "" },
+    OFFER_OF_THE_DAY: { isEnabled: true, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], sendTime: "12:00", specificDate: "", subject: "", body: "" },
+    ASK_SHARE: { isEnabled: true, daysOfWeek: [3], sendTime: "10:00", specificDate: "", subject: "", body: "" }
+  });
+  const [scheduleInputs, setScheduleInputs] = useState({
+    INCOMPLETE_PROFILE: { daysOfWeek: [0], sendTime: "09:00", specificDate: "" },
+    CITY_INDUSTRY_SNAPSHOT: { daysOfWeek: [0], sendTime: "10:00", specificDate: "" },
+    OFFER_OF_THE_DAY: { daysOfWeek: [0, 1, 2, 3, 4, 5, 6], sendTime: "12:00", specificDate: "" },
+    ASK_SHARE: { daysOfWeek: [3], sendTime: "10:00", specificDate: "" }
   });
   const [subjectInputs, setSubjectInputs] = useState({
     INCOMPLETE_PROFILE: "",
     CITY_INDUSTRY_SNAPSHOT: "",
-    OFFER_OF_THE_DAY: ""
+    OFFER_OF_THE_DAY: "",
+    ASK_SHARE: ""
   });
   const [bodyInputs, setBodyInputs] = useState({
     INCOMPLETE_PROFILE: "",
     CITY_INDUSTRY_SNAPSHOT: "",
-    OFFER_OF_THE_DAY: ""
+    OFFER_OF_THE_DAY: "",
+    ASK_SHARE: ""
   });
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingType, setSavingType] = useState("");
@@ -65,15 +86,39 @@ const ScheduledMailers = () => {
       const response = await getScheduledMailerSettings();
       if (response.success && response.data?.settings) {
         setSettings(response.data.settings);
+        setScheduleInputs({
+          INCOMPLETE_PROFILE: {
+            daysOfWeek: response.data.settings.INCOMPLETE_PROFILE?.daysOfWeek || [0],
+            sendTime: response.data.settings.INCOMPLETE_PROFILE?.sendTime || "09:00",
+            specificDate: response.data.settings.INCOMPLETE_PROFILE?.specificDate || ""
+          },
+          CITY_INDUSTRY_SNAPSHOT: {
+            daysOfWeek: response.data.settings.CITY_INDUSTRY_SNAPSHOT?.daysOfWeek || [0],
+            sendTime: response.data.settings.CITY_INDUSTRY_SNAPSHOT?.sendTime || "10:00",
+            specificDate: response.data.settings.CITY_INDUSTRY_SNAPSHOT?.specificDate || ""
+          },
+          OFFER_OF_THE_DAY: {
+            daysOfWeek: response.data.settings.OFFER_OF_THE_DAY?.daysOfWeek || [0, 1, 2, 3, 4, 5, 6],
+            sendTime: response.data.settings.OFFER_OF_THE_DAY?.sendTime || "12:00",
+            specificDate: response.data.settings.OFFER_OF_THE_DAY?.specificDate || ""
+          },
+          ASK_SHARE: {
+            daysOfWeek: response.data.settings.ASK_SHARE?.daysOfWeek || [3],
+            sendTime: response.data.settings.ASK_SHARE?.sendTime || "10:00",
+            specificDate: response.data.settings.ASK_SHARE?.specificDate || ""
+          }
+        });
         setSubjectInputs({
           INCOMPLETE_PROFILE: response.data.settings.INCOMPLETE_PROFILE?.subject || "",
           CITY_INDUSTRY_SNAPSHOT: response.data.settings.CITY_INDUSTRY_SNAPSHOT?.subject || "",
-          OFFER_OF_THE_DAY: response.data.settings.OFFER_OF_THE_DAY?.subject || ""
+          OFFER_OF_THE_DAY: response.data.settings.OFFER_OF_THE_DAY?.subject || "",
+          ASK_SHARE: response.data.settings.ASK_SHARE?.subject || ""
         });
         setBodyInputs({
           INCOMPLETE_PROFILE: response.data.settings.INCOMPLETE_PROFILE?.body || "",
           CITY_INDUSTRY_SNAPSHOT: response.data.settings.CITY_INDUSTRY_SNAPSHOT?.body || "",
-          OFFER_OF_THE_DAY: response.data.settings.OFFER_OF_THE_DAY?.body || ""
+          OFFER_OF_THE_DAY: response.data.settings.OFFER_OF_THE_DAY?.body || "",
+          ASK_SHARE: response.data.settings.ASK_SHARE?.body || ""
         });
       }
     } catch (err) {
@@ -87,10 +132,14 @@ const ScheduledMailers = () => {
     try {
       setSavingType(type);
       setSaveFeedback({ type: "", message: "", cardType: "" });
+      const currentSched = scheduleInputs[type] || {};
       const updatedSettings = {
         ...settings,
         [type]: {
           ...settings[type],
+          daysOfWeek: currentSched.daysOfWeek || [0],
+          sendTime: currentSched.sendTime || "09:00",
+          specificDate: currentSched.specificDate || null,
           subject: subjectInputs[type],
           body: bodyInputs[type]
         }
@@ -123,11 +172,15 @@ const ScheduledMailers = () => {
           isEnabled
         }
       }));
+      const currentSched = scheduleInputs[type] || {};
       const updatedSettings = {
         ...settings,
         [type]: {
           ...settings[type],
           isEnabled,
+          daysOfWeek: currentSched.daysOfWeek || [0],
+          sendTime: currentSched.sendTime || "09:00",
+          specificDate: currentSched.specificDate || null,
           subject: subjectInputs[type],
           body: bodyInputs[type]
         }
@@ -149,6 +202,42 @@ const ScheduledMailers = () => {
       }));
       setSaveFeedback({ type: "error", message: "Failed to update status: " + err.message, cardType: type });
     }
+  };
+
+  const handleDayToggle = (type, dayIndex) => {
+    setScheduleInputs(prev => {
+      const currentDays = prev[type]?.daysOfWeek || [];
+      const updatedDays = currentDays.includes(dayIndex)
+        ? currentDays.filter(d => d !== dayIndex)
+        : [...currentDays, dayIndex].sort((a, b) => a - b);
+      return {
+        ...prev,
+        [type]: {
+          ...prev[type],
+          daysOfWeek: updatedDays
+        }
+      };
+    });
+  };
+
+  const handleTimeChange = (type, val) => {
+    setScheduleInputs(prev => ({
+      ...prev,
+      [type]: {
+        ...prev[type],
+        sendTime: val
+      }
+    }));
+  };
+
+  const handleDateChange = (type, val) => {
+    setScheduleInputs(prev => ({
+      ...prev,
+      [type]: {
+        ...prev[type],
+        specificDate: val
+      }
+    }));
   };
 
   const handleSubjectInputChange = (type, val) => {
@@ -224,6 +313,9 @@ const ScheduledMailers = () => {
       const response = await getScheduledMailerStats();
       if (response.success && response.data) {
         setStats(response.data.stats);
+        if (response.data.totalVerifiedEmails !== undefined) {
+          setTotalVerifiedEmails(response.data.totalVerifiedEmails);
+        }
       }
     } catch (err) {
       console.error("Error fetching stats:", err);
@@ -283,6 +375,8 @@ const ScheduledMailers = () => {
         return "Network Snapshot";
       case "OFFER_OF_THE_DAY":
         return "Offer of the Day";
+      case "ASK_SHARE":
+        return "Ask & Share";
       default:
         return type;
     }
@@ -296,6 +390,8 @@ const ScheduledMailers = () => {
         return "badge-snapshot";
       case "OFFER_OF_THE_DAY":
         return "badge-offer";
+      case "ASK_SHARE":
+        return "badge-ask-share";
       default:
         return "";
     }
@@ -328,26 +424,6 @@ const ScheduledMailers = () => {
   const [runningCron, setRunningCron] = useState(false);
   const [cronFeedback, setCronFeedback] = useState({ type: "", message: "" });
 
-  const handleRunSundayCron = async () => {
-    if (!window.confirm("Are you sure you want to run the Sunday scheduled mailer cron right now? This will queue weekly emails for users with incomplete profiles and network matches.")) return;
-    try {
-      setRunningCron(true);
-      setCronFeedback({ type: "", message: "" });
-      const response = await triggerSundayCron();
-      if (response.success) {
-        setCronFeedback({ type: "success", message: `Successfully queued Sunday mailers! (${response.data?.incompleteProfilesScheduled || 0} incomplete profile, ${response.data?.snapshotsScheduled || 0} network snapshot emails)` });
-        fetchStats();
-        fetchLogs();
-      } else {
-        setCronFeedback({ type: "error", message: response.message || "Failed to trigger Sunday cron" });
-      }
-    } catch (err) {
-      setCronFeedback({ type: "error", message: err.message || "Failed to trigger Sunday cron" });
-    } finally {
-      setRunningCron(false);
-    }
-  };
-
   const handleProcessQueueNow = async () => {
     try {
       setRunningCron(true);
@@ -369,36 +445,34 @@ const ScheduledMailers = () => {
 
   return (
     <div className="admin-section">
-      {/* Top Controls Bar for Manual Cron Execution */}
+      {/* Top Banner Mentioning Total Verified Emails & Manual Queue Controls */}
       <div style={{ background: "white", padding: "20px 24px", borderRadius: "16px", border: "1px solid #E4E6EB", marginBottom: "24px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
-        <div>
-          <h2 style={{ fontSize: "20px", fontWeight: "700", color: "#081332", margin: 0 }}>Scheduled Mailer Manual Controls</h2>
-          <p style={{ fontSize: "13px", color: "#777E90", margin: "4px 0 0 0" }}>Manually trigger weekly Sunday batch scheduling or process the mail queue on demand.</p>
+        <div style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
+          <div>
+            <h2 style={{ fontSize: "20px", fontWeight: "700", color: "#081332", margin: 0 }}>Scheduled Emails</h2>
+            <p style={{ fontSize: "13px", color: "#777E90", margin: "4px 0 0 0" }}>Automated scheduled mailer templates, dispatch configurations, and send queues.</p>
+          </div>
+          <div style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            background: "#ECFDF5",
+            border: "1px solid #A7F3D0",
+            padding: "8px 16px",
+            borderRadius: "12px"
+          }}>
+            <CheckCheck size={20} color="#059669" />
+            <div>
+              <span style={{ fontSize: "11px", fontWeight: "600", color: "#047857", textTransform: "uppercase", letterSpacing: "0.5px", display: "block" }}>
+                Total Verified Emails
+              </span>
+              <span style={{ fontSize: "18px", fontWeight: "700", color: "#065F46" }}>
+                {loadingStats ? "..." : totalVerifiedEmails.toLocaleString()}
+              </span>
+            </div>
+          </div>
         </div>
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-          <button
-            onClick={handleRunSundayCron}
-            disabled={runningCron}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "10px 18px",
-              backgroundColor: "#EA650A",
-              color: "white",
-              border: "none",
-              borderRadius: "10px",
-              fontWeight: "600",
-              fontSize: "14px",
-              cursor: runningCron ? "not-allowed" : "pointer",
-              opacity: runningCron ? 0.7 : 1,
-              boxShadow: "0 2px 8px rgba(234, 101, 10, 0.25)"
-            }}
-          >
-            <Play size={16} fill="white" />
-            {runningCron ? "Executing..." : "Run Sunday Cron Job Now"}
-          </button>
-
           <button
             onClick={handleProcessQueueNow}
             disabled={runningCron}
@@ -489,6 +563,65 @@ const ScheduledMailers = () => {
                   <span style={{ position: "absolute", content: "''", height: "14px", width: "14px", left: (settings.INCOMPLETE_PROFILE?.isEnabled ?? true) ? "22px" : "3px", bottom: "3px", backgroundColor: "white", transition: ".4s", borderRadius: "50%" }}></span>
                 </span>
               </label>
+            </div>
+
+            {/* Schedule Timing & Days Selector */}
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                  Active Days of Week
+                </label>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {DAYS_OF_WEEK.map(d => {
+                    const isSelected = (scheduleInputs.INCOMPLETE_PROFILE?.daysOfWeek || []).includes(d.value);
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => handleDayToggle("INCOMPLETE_PROFILE", d.value)}
+                        style={{
+                          border: isSelected ? "1px solid #EA650A" : "1px solid #CBD5E1",
+                          background: isSelected ? "#EA650A" : "#FFFFFF",
+                          color: isSelected ? "#FFFFFF" : "#475569",
+                          borderRadius: "6px",
+                          padding: "4px 8px",
+                          fontSize: "11px",
+                          fontWeight: "600",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease"
+                        }}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Send Time
+                  </label>
+                  <input
+                    type="time"
+                    value={scheduleInputs.INCOMPLETE_PROFILE?.sendTime || "09:00"}
+                    onChange={(e) => handleTimeChange("INCOMPLETE_PROFILE", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Specific Date (Opt.)
+                  </label>
+                  <input
+                    type="date"
+                    value={scheduleInputs.INCOMPLETE_PROFILE?.specificDate || ""}
+                    onChange={(e) => handleDateChange("INCOMPLETE_PROFILE", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+              </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
               <label style={{ fontSize: "11px", fontWeight: "600", color: "#777E90", textTransform: "uppercase" }}>Email Subject</label>
@@ -583,6 +716,65 @@ const ScheduledMailers = () => {
                 </span>
               </label>
             </div>
+
+            {/* Schedule Timing & Days Selector */}
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                  Active Days of Week
+                </label>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {DAYS_OF_WEEK.map(d => {
+                    const isSelected = (scheduleInputs.CITY_INDUSTRY_SNAPSHOT?.daysOfWeek || []).includes(d.value);
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => handleDayToggle("CITY_INDUSTRY_SNAPSHOT", d.value)}
+                        style={{
+                          border: isSelected ? "1px solid #EA650A" : "1px solid #CBD5E1",
+                          background: isSelected ? "#EA650A" : "#FFFFFF",
+                          color: isSelected ? "#FFFFFF" : "#475569",
+                          borderRadius: "6px",
+                          padding: "4px 8px",
+                          fontSize: "11px",
+                          fontWeight: "600",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease"
+                        }}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Send Time
+                  </label>
+                  <input
+                    type="time"
+                    value={scheduleInputs.CITY_INDUSTRY_SNAPSHOT?.sendTime || "10:00"}
+                    onChange={(e) => handleTimeChange("CITY_INDUSTRY_SNAPSHOT", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Specific Date (Opt.)
+                  </label>
+                  <input
+                    type="date"
+                    value={scheduleInputs.CITY_INDUSTRY_SNAPSHOT?.specificDate || ""}
+                    onChange={(e) => handleDateChange("CITY_INDUSTRY_SNAPSHOT", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+              </div>
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
               <label style={{ fontSize: "11px", fontWeight: "600", color: "#777E90", textTransform: "uppercase" }}>Email Subject</label>
               <input 
@@ -676,6 +868,65 @@ const ScheduledMailers = () => {
                 </span>
               </label>
             </div>
+
+            {/* Schedule Timing & Days Selector */}
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                  Active Days of Week
+                </label>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {DAYS_OF_WEEK.map(d => {
+                    const isSelected = (scheduleInputs.OFFER_OF_THE_DAY?.daysOfWeek || []).includes(d.value);
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => handleDayToggle("OFFER_OF_THE_DAY", d.value)}
+                        style={{
+                          border: isSelected ? "1px solid #EA650A" : "1px solid #CBD5E1",
+                          background: isSelected ? "#EA650A" : "#FFFFFF",
+                          color: isSelected ? "#FFFFFF" : "#475569",
+                          borderRadius: "6px",
+                          padding: "4px 8px",
+                          fontSize: "11px",
+                          fontWeight: "600",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease"
+                        }}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Send Time
+                  </label>
+                  <input
+                    type="time"
+                    value={scheduleInputs.OFFER_OF_THE_DAY?.sendTime || "12:00"}
+                    onChange={(e) => handleTimeChange("OFFER_OF_THE_DAY", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Specific Date (Opt.)
+                  </label>
+                  <input
+                    type="date"
+                    value={scheduleInputs.OFFER_OF_THE_DAY?.specificDate || ""}
+                    onChange={(e) => handleDateChange("OFFER_OF_THE_DAY", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+              </div>
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
               <label style={{ fontSize: "11px", fontWeight: "600", color: "#777E90", textTransform: "uppercase" }}>Email Subject</label>
               <input 
@@ -718,6 +969,158 @@ const ScheduledMailers = () => {
             Test Mail
           </button>
         </div>
+
+        {/* Card 4 - Ask-Share */}
+        <div className="mailer-stat-card">
+          <div className="stat-card-header">
+            <div className="stat-icon-wrapper ask-share-icon">
+              <MessageSquare size={22} />
+            </div>
+            <div>
+              <h3>Ask & Share Mailers</h3>
+              <p>Weekly updates on questions & shares</p>
+              <span style={{ fontSize: "11px", color: "#777E90", display: "block", marginTop: "2px" }}>
+                Status: <strong>Active</strong> | Target: <strong>Ask-Share Subscribers</strong>
+              </span>
+            </div>
+          </div>
+          <div className="stat-card-details">
+            <div className="stat-detail-item">
+              <span className="label">Pending</span>
+              <span className="value pending-color">
+                {loadingStats ? "..." : (stats.ASK_SHARE?.pending || 0)}
+              </span>
+            </div>
+            <div className="stat-detail-item">
+              <span className="label">Sent</span>
+              <span className="value sent-color">
+                {loadingStats ? "..." : (stats.ASK_SHARE?.sent || 0)}
+              </span>
+            </div>
+            <div className="stat-detail-item">
+              <span className="label">Failed</span>
+              <span className="value failed-color">
+                {loadingStats ? "..." : (stats.ASK_SHARE?.failed || 0)}
+              </span>
+            </div>
+          </div>
+
+          <div className="mailer-config-section" style={{ borderTop: "1px solid #E4E6EB", paddingTop: "16px", marginTop: "4px", display: "flex", flexDirection: "column", gap: "12px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: "13px", fontWeight: "600", color: "#374151" }}>Enable Automatic Mailer</span>
+              <label className="switch" style={{ position: "relative", display: "inline-block", width: "40px", height: "20px" }}>
+                <input 
+                  type="checkbox" 
+                  checked={settings.ASK_SHARE?.isEnabled ?? true} 
+                  onChange={(e) => handleToggleChange("ASK_SHARE", e.target.checked)}
+                  style={{ opacity: 0, width: 0, height: 0 }}
+                />
+                <span className="slider round" style={{ position: "absolute", cursor: "pointer", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: (settings.ASK_SHARE?.isEnabled ?? true) ? "#EA650A" : "#ccc", transition: ".4s", borderRadius: "20px" }}>
+                  <span style={{ position: "absolute", content: "''", height: "14px", width: "14px", left: (settings.ASK_SHARE?.isEnabled ?? true) ? "22px" : "3px", bottom: "3px", backgroundColor: "white", transition: ".4s", borderRadius: "50%" }}></span>
+                </span>
+              </label>
+            </div>
+
+            {/* Schedule Timing & Days Selector */}
+            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                  Active Days of Week
+                </label>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {DAYS_OF_WEEK.map(d => {
+                    const isSelected = (scheduleInputs.ASK_SHARE?.daysOfWeek || []).includes(d.value);
+                    return (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => handleDayToggle("ASK_SHARE", d.value)}
+                        style={{
+                          border: isSelected ? "1px solid #EA650A" : "1px solid #CBD5E1",
+                          background: isSelected ? "#EA650A" : "#FFFFFF",
+                          color: isSelected ? "#FFFFFF" : "#475569",
+                          borderRadius: "6px",
+                          padding: "4px 8px",
+                          fontSize: "11px",
+                          fontWeight: "600",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease"
+                        }}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Send Time
+                  </label>
+                  <input
+                    type="time"
+                    value={scheduleInputs.ASK_SHARE?.sendTime || "10:00"}
+                    onChange={(e) => handleTimeChange("ASK_SHARE", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
+                    Specific Date (Opt.)
+                  </label>
+                  <input
+                    type="date"
+                    value={scheduleInputs.ASK_SHARE?.specificDate || ""}
+                    onChange={(e) => handleDateChange("ASK_SHARE", e.target.value)}
+                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
+                  />
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+              <label style={{ fontSize: "11px", fontWeight: "600", color: "#777E90", textTransform: "uppercase" }}>Email Subject</label>
+              <input 
+                type="text" 
+                value={subjectInputs.ASK_SHARE || ""} 
+                onChange={(e) => handleSubjectInputChange("ASK_SHARE", e.target.value)}
+                style={{ padding: "6px 12px", borderRadius: "8px", border: "1px solid #E4E6EB", fontSize: "13px" }}
+                placeholder="Enter email subject line..."
+              />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+              <label style={{ fontSize: "11px", fontWeight: "600", color: "#777E90", textTransform: "uppercase" }}>Email HTML Body</label>
+              <textarea 
+                value={bodyInputs.ASK_SHARE || ""} 
+                onChange={(e) => handleBodyInputChange("ASK_SHARE", e.target.value)}
+                style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #E4E6EB", fontSize: "12px", fontFamily: "monospace", minHeight: "100px", resize: "vertical" }}
+                placeholder="Enter HTML email body..."
+              />
+              <span style={{ fontSize: "10px", color: "#777E90" }}>Supported Placeholders: <strong>{"{name}"}</strong></span>
+            </div>
+            <button 
+              onClick={() => handleSaveSettings("ASK_SHARE")}
+              disabled={savingType === "ASK_SHARE"}
+              style={{ width: "100%", padding: "8px 12px", backgroundColor: "#EA650A", color: "white", border: "none", borderRadius: "8px", fontSize: "13px", fontWeight: "600", cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center" }}
+            >
+              {savingType === "ASK_SHARE" ? "Saving..." : "Save Settings"}
+            </button>
+            {saveFeedback.cardType === "ASK_SHARE" && (
+              <div style={{ fontSize: "12px", fontWeight: "500", color: saveFeedback.type === "success" ? "#10b981" : "#ef4444", textAlign: "center", marginTop: "2px" }}>
+                {saveFeedback.message}
+              </div>
+            )}
+          </div>
+
+          <button 
+            className="test-mail-btn"
+            onClick={() => handleTestMailClick("ASK_SHARE")}
+          >
+            <Mail size={14} />
+            Test Mail
+          </button>
+        </div>
       </div>
 
       {/* Filter and search controls */}
@@ -749,6 +1152,7 @@ const ScheduledMailers = () => {
             <option value="INCOMPLETE_PROFILE">Incomplete Profile</option>
             <option value="CITY_INDUSTRY_SNAPSHOT">Network Snapshot</option>
             <option value="OFFER_OF_THE_DAY">Offer of the Day</option>
+            <option value="ASK_SHARE">Ask & Share</option>
           </select>
           <button 
             className="refresh-logs-btn"

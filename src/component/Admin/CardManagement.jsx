@@ -53,6 +53,7 @@ const CardManagement = () => {
     isActive: true,
     showInPopup: true,
     showInMailer: true,
+    mailerDaysOfWeek: [0, 1, 2, 3, 4, 5, 6],
     category: "",
     customSubject: "",
     customHtml: ""
@@ -507,6 +508,7 @@ const CardManagement = () => {
       isActive: card.isActive !== undefined ? card.isActive : true,
       showInPopup: card.showInPopup !== undefined ? card.showInPopup : true,
       showInMailer: card.showInMailer !== undefined ? card.showInMailer : true,
+      mailerDaysOfWeek: Array.isArray(card.mailerDaysOfWeek) && card.mailerDaysOfWeek.length > 0 ? [...card.mailerDaysOfWeek] : [0, 1, 2, 3, 4, 5, 6],
       category: card.category ? (typeof card.category === 'object' ? card.category._id : card.category) : "",
       customSubject: card.customSubject || "",
       customHtml: card.customHtml || ""
@@ -664,6 +666,7 @@ const CardManagement = () => {
         isActive: formData.isActive,
         showInPopup: formData.showInPopup,
         showInMailer: formData.showInMailer,
+        mailerDaysOfWeek: formData.mailerDaysOfWeek || [0, 1, 2, 3, 4, 5, 6],
         category: formData.category || null,
         customSubject: formData.customSubject,
         customHtml: formData.customHtml
@@ -694,6 +697,7 @@ const CardManagement = () => {
         isActive: true,
         showInPopup: true,
         showInMailer: true,
+        mailerDaysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         category: "",
         customSubject: "",
         customHtml: ""
@@ -1308,6 +1312,55 @@ const CardManagement = () => {
                     <span style={{ fontSize: '14px', fontWeight: '500', color: '#555' }}>Enable for Scheduled Mailers</span>
                   </div>
                 </div>
+
+                {/* Day selector for Scheduled Mailers */}
+                {formData.showInMailer && (
+                  <div style={{ marginTop: "12px", background: "#FEFCE8", border: "1px solid #FEF08A", borderRadius: "8px", padding: "10px 14px" }}>
+                    <label style={{ fontSize: "12px", fontWeight: "600", color: "#854D0E", display: "block", marginBottom: "6px" }}>
+                      Mailer Active Days (Choose which days this offer should be sent):
+                    </label>
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      {[
+                        { label: "Sun", value: 0 },
+                        { label: "Mon", value: 1 },
+                        { label: "Tue", value: 2 },
+                        { label: "Wed", value: 3 },
+                        { label: "Thu", value: 4 },
+                        { label: "Fri", value: 5 },
+                        { label: "Sat", value: 6 }
+                      ].map(d => {
+                        const currentDays = formData.mailerDaysOfWeek || [0, 1, 2, 3, 4, 5, 6];
+                        const isSelected = currentDays.includes(d.value);
+                        return (
+                          <button
+                            key={d.value}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => {
+                              const updated = isSelected
+                                ? currentDays.filter(val => val !== d.value)
+                                : [...currentDays, d.value].sort((a, b) => a - b);
+                              setFormData({ ...formData, mailerDaysOfWeek: updated });
+                            }}
+                            style={{
+                              border: isSelected ? "1px solid #CA8A04" : "1px solid #CBD5E1",
+                              background: isSelected ? "#EAB308" : "#FFFFFF",
+                              color: isSelected ? "#FFFFFF" : "#475569",
+                              borderRadius: "6px",
+                              padding: "4px 10px",
+                              fontSize: "12px",
+                              fontWeight: "600",
+                              cursor: "pointer",
+                              transition: "all 0.15s ease"
+                            }}
+                          >
+                            {d.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Targeting Criteria Section */}
@@ -1846,6 +1899,55 @@ const CardManagement = () => {
                     <span style={{ fontSize: '14px', fontWeight: '500', color: '#555' }}>Enable for Scheduled Mailers</span>
                   </div>
                 </div>
+
+                {/* Day selector for Scheduled Mailers */}
+                {formData.showInMailer && (
+                  <div style={{ marginTop: "12px", background: "#FEFCE8", border: "1px solid #FEF08A", borderRadius: "8px", padding: "10px 14px" }}>
+                    <label style={{ fontSize: "12px", fontWeight: "600", color: "#854D0E", display: "block", marginBottom: "6px" }}>
+                      Mailer Active Days (Choose which days this offer should be sent):
+                    </label>
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      {[
+                        { label: "Sun", value: 0 },
+                        { label: "Mon", value: 1 },
+                        { label: "Tue", value: 2 },
+                        { label: "Wed", value: 3 },
+                        { label: "Thu", value: 4 },
+                        { label: "Fri", value: 5 },
+                        { label: "Sat", value: 6 }
+                      ].map(d => {
+                        const currentDays = formData.mailerDaysOfWeek || [0, 1, 2, 3, 4, 5, 6];
+                        const isSelected = currentDays.includes(d.value);
+                        return (
+                          <button
+                            key={d.value}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => {
+                              const updated = isSelected
+                                ? currentDays.filter(val => val !== d.value)
+                                : [...currentDays, d.value].sort((a, b) => a - b);
+                              setFormData({ ...formData, mailerDaysOfWeek: updated });
+                            }}
+                            style={{
+                              border: isSelected ? "1px solid #CA8A04" : "1px solid #CBD5E1",
+                              background: isSelected ? "#EAB308" : "#FFFFFF",
+                              color: isSelected ? "#FFFFFF" : "#475569",
+                              borderRadius: "6px",
+                              padding: "4px 10px",
+                              fontSize: "12px",
+                              fontWeight: "600",
+                              cursor: "pointer",
+                              transition: "all 0.15s ease"
+                            }}
+                          >
+                            {d.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Targeting Criteria Section */}

@@ -212,6 +212,7 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
             showChangePassword={true}
             profileData={profileData}
             onCoverImageChange={handleCoverImageUpload}
+            onProfileUpdate={(updated) => setProfileData(updated)}
           ></ProfilecardHeader>
 
           {/* Contact Info Row */}

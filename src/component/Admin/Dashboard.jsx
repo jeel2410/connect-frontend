@@ -669,11 +669,11 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <Download size={16} color="#0284C7" />
                         <h4 style={{ margin: 0, fontSize: "14px", fontWeight: "700", color: "#0F172A", fontFamily: "Basier Square, sans-serif" }}>
-                          Download Incomplete Stage Profiles (Mobile Numbers Only)
+                          Download Incomplete Stage Profiles
                         </h4>
                       </div>
                       <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "#64748B" }}>
-                        One-click download mobile numbers of users dropped off at each registration stage (Mobile Numbers Only)
+                        One-click download of users dropped off at each registration stage (Mobile and Name)
                       </p>
                     </div>
 

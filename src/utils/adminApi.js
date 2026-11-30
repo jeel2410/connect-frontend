@@ -1458,6 +1458,9 @@ export const createCard = async (cardData) => {
     if (cardData.showInMailer !== undefined) {
       formData.append("showInMailer", cardData.showInMailer.toString());
     }
+    if (cardData.mailerDaysOfWeek !== undefined && cardData.mailerDaysOfWeek !== null) {
+      formData.append("mailerDaysOfWeek", JSON.stringify(cardData.mailerDaysOfWeek));
+    }
     if (cardData.category !== undefined && cardData.category !== null) {
       formData.append("category", cardData.category.toString());
     }
@@ -1566,6 +1569,9 @@ export const updateCard = async (cardId, cardData) => {
     }
     if (cardData.showInMailer !== undefined) {
       formData.append("showInMailer", cardData.showInMailer.toString());
+    }
+    if (cardData.mailerDaysOfWeek !== undefined && cardData.mailerDaysOfWeek !== null) {
+      formData.append("mailerDaysOfWeek", JSON.stringify(cardData.mailerDaysOfWeek));
     }
     if (cardData.category !== undefined) {
       formData.append("category", cardData.category !== null ? cardData.category.toString() : "");

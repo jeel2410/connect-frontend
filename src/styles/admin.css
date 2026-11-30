@@ -1838,7 +1838,7 @@
 
 .mailer-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 24px;
   margin-bottom: 32px;
 }
@@ -1889,6 +1889,11 @@
 .stat-icon-wrapper.offer-icon {
   background-color: #FFF7ED;
   color: #f97316;
+}
+
+.stat-icon-wrapper.ask-share-icon {
+  background-color: #EFF6FF;
+  color: #2563EB;
 }
 
 .stat-card-header h3 {
