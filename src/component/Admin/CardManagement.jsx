@@ -50,6 +50,8 @@ const CardManagement = () => {
     targetPositions: [],
     offer_image: null,
     offer_image_preview: null,
+    ad_image: null,
+    ad_image_preview: null,
     isActive: true,
     showInPopup: true,
     showInMailer: true,
@@ -473,6 +475,8 @@ const CardManagement = () => {
       targetPositions: [],
       offer_image: null,
       offer_image_preview: null,
+      ad_image: null,
+      ad_image_preview: null,
       isActive: true,
       showInPopup: true,
       showInMailer: true,
@@ -505,6 +509,8 @@ const CardManagement = () => {
       targetPositions: card.targetPositions && Array.isArray(card.targetPositions) ? [...card.targetPositions] : [],
       offer_image: null,
       offer_image_preview: resolveImageUrl(card.offer_image) || null,
+      ad_image: null,
+      ad_image_preview: resolveImageUrl(card.ad_image) || null,
       isActive: card.isActive !== undefined ? card.isActive : true,
       showInPopup: card.showInPopup !== undefined ? card.showInPopup : true,
       showInMailer: card.showInMailer !== undefined ? card.showInMailer : true,
@@ -577,7 +583,7 @@ const CardManagement = () => {
     }
   };
 
-  const handleImageChange = (e) => {
+  const handleCardImageFieldChange = (e, fieldName, previewFieldName) => {
     const file = e.target.files[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
@@ -586,26 +592,17 @@ const CardManagement = () => {
       }
       setFormData({
         ...formData,
-        logo_image: file,
-        logo_image_preview: URL.createObjectURL(file)
+        [fieldName]: file,
+        [previewFieldName]: URL.createObjectURL(file)
       });
     }
   };
 
-  const handleOfferImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert("File size must be less than 5MB");
-        return;
-      }
-      setFormData({
-        ...formData,
-        offer_image: file,
-        offer_image_preview: URL.createObjectURL(file)
-      });
-    }
-  };
+  const handleImageChange = (e) => handleCardImageFieldChange(e, "logo_image", "logo_image_preview");
+
+  const handleOfferImageChange = (e) => handleCardImageFieldChange(e, "offer_image", "offer_image_preview");
+
+  const handleAdImageChange = (e) => handleCardImageFieldChange(e, "ad_image", "ad_image_preview");
 
   const handleAddFeature = () => {
     if (newFeature.trim()) {
@@ -663,6 +660,7 @@ const CardManagement = () => {
         targetCities: formData.targetCities,
         targetPositions: formData.targetPositions,
         offer_image: formData.offer_image,
+        ad_image: formData.ad_image,
         isActive: formData.isActive,
         showInPopup: formData.showInPopup,
         showInMailer: formData.showInMailer,
@@ -694,6 +692,8 @@ const CardManagement = () => {
         targetPositions: [],
         offer_image: null,
         offer_image_preview: null,
+        ad_image: null,
+        ad_image_preview: null,
         isActive: true,
         showInPopup: true,
         showInMailer: true,
@@ -1174,6 +1174,24 @@ const CardManagement = () => {
                     <img
                       src={resolveImageUrl(formData.offer_image_preview)}
                       alt="Offer Preview"
+                      style={{ maxWidth: "200px", maxHeight: "200px", borderRadius: "4px" }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="form-groups">
+                <label>Ad Image (For Ask-Share & Profile Placements)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAdImageChange}
+                  disabled={submitting}
+                />
+                {formData.ad_image_preview && (
+                  <div style={{ marginTop: "10px" }}>
+                    <img
+                      src={resolveImageUrl(formData.ad_image_preview)}
+                      alt="Ad Preview"
                       style={{ maxWidth: "200px", maxHeight: "200px", borderRadius: "4px" }}
                     />
                   </div>
@@ -1761,6 +1779,24 @@ const CardManagement = () => {
                     <img
                       src={resolveImageUrl(formData.offer_image_preview)}
                       alt="Offer Preview"
+                      style={{ maxWidth: "200px", maxHeight: "200px", borderRadius: "4px" }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="form-groups">
+                <label>Ad Image (For Ask-Share & Profile Placements)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAdImageChange}
+                  disabled={submitting}
+                />
+                {formData.ad_image_preview && (
+                  <div style={{ marginTop: "10px" }}>
+                    <img
+                      src={resolveImageUrl(formData.ad_image_preview)}
+                      alt="Ad Preview"
                       style={{ maxWidth: "200px", maxHeight: "200px", borderRadius: "4px" }}
                     />
                   </div>

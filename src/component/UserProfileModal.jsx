@@ -9,6 +9,7 @@ import blackcIcon from "../assets/image/black_c.png"
 import messageIcon from "../assets/image/message.png"
 import { getCookie } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
+import FeaturedOfferAd from "./FeaturedOfferAd";
 
 // Helper function to calculate age from date of birth
 const calculateAge = (dateOfBirth) => {
@@ -747,6 +748,8 @@ export default function UserProfileModal({ userId }) {
       </div>
       <div className="user-profile-card">
         <div className="user-profile-card-content">
+          <div className="user-profile-layout">
+            <div className="user-profile-main-col">
           {isBusiness ? (
             <>
               {profileData.businessDescription && (
@@ -893,6 +896,9 @@ export default function UserProfileModal({ userId }) {
               </div>
             </>
           )}
+            </div>
+            <FeaturedOfferAd variant="card" />
+          </div>
         </div>
       </div>
 

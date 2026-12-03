@@ -6,6 +6,7 @@ import cityIcon from "../../src/assets/image/city.png"
 import ProfilecardHeader from "./ProfilecardHeader";
 import { getCookie, logout } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
+import FeaturedOfferAd from "./FeaturedOfferAd";
 
 // Helper function to calculate age from date of birth
 const calculateAge = (dateOfBirth) => {
@@ -343,6 +344,8 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
           )}
 
           <div className="dating-profile-section">
+            <div className="user-profile-layout">
+              <div className="user-profile-main-col">
             {profileData.isBusinessProfile ? (
               <>
                 <h3>Business Details</h3>
@@ -551,6 +554,9 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
               <p style={{ fontSize: "14px", color: "#666", marginTop: "8px", marginBottom: "0" }}>
                 This action cannot be undone. All your data will be permanently deleted.
               </p>
+            </div>
+              </div>
+              <FeaturedOfferAd variant="card" />
             </div>
           </div>
         </div>

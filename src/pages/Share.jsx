@@ -16,6 +16,7 @@ import EditQuestionModal from '../component/Share/EditQuestionModal';
 import QuestionFeedCard from '../component/Share/QuestionFeedCard';
 import QuestionDetailView from '../component/Share/QuestionDetailView';
 import ShareSidebar from '../component/Share/ShareSidebar';
+import FeaturedOfferAd from '../component/FeaturedOfferAd';
 
 const Share = () => {
   const navigate = useNavigate();
@@ -31,7 +32,34 @@ const Share = () => {
   const [sortBy, setSortBy] = useState('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [aiHelpful, setAiHelpful] = useState(null);
+  const [featuredOffer, setFeaturedOffer] = useState(null);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth <= 768 : false);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchFeaturedOffer = async () => {
+      try {
+        const token = getCookie('authToken');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+        const res = await fetch(`${API_BASE_URL}/api/list/featured-offer`, { headers });
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data.success && data.data?.offer) {
+            setFeaturedOffer(data.data.offer);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching featured offer:', err);
+      }
+    };
+    fetchFeaturedOffer();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -679,6 +707,9 @@ const Share = () => {
                       </div>
                     </div>
 
+                    {/* Featured Offer Banner (Ask-Share Feed placement matching image2.png) */}
+                    <FeaturedOfferAd variant="banner" offer={featuredOffer} />
+
                     {/* Questions Feed List */}
                     {loading ? (
                       <div style={{ padding: '40px 0', textAlign: 'center', color: '#777E90' }}>Loading questions...</div>
@@ -708,31 +739,36 @@ const Share = () => {
                   </>
                 ) : (
                   /* Single Question Detail View Component */
-                  <QuestionDetailView
-                    selectedQuestionDetail={selectedQuestionDetail}
-                    onLikePost={handleLikePost}
-                    onUserClick={handleUserClick}
-                    onEditPost={(p) => setEditingPost(p)}
-                    aiHelpful={aiHelpful}
-                    setAiHelpful={setAiHelpful}
-                    currentUserId={currentUserId}
-                    resolveImageUrl={resolveImageUrl}
-                    getAvatar={getAvatar}
-                    formatTimeAgo={formatTimeAgo}
-                    onCommentAdded={(postId, updatedComments) => {
-                      const newCount = updatedComments.length;
-                      setPosts(prevPosts =>
-                        prevPosts.map(p => (p._id === postId ? { ...p, comments: updatedComments, commentsCount: newCount } : p))
-                      );
-                      if (selectedQuestionDetail && selectedQuestionDetail._id === postId) {
-                        setSelectedQuestionDetail(prev => ({
-                          ...prev,
-                          comments: updatedComments,
-                          commentsCount: newCount
-                        }));
-                      }
-                    }}
-                  />
+                  <>
+                    {/* Featured Offer Banner (Question Detail placement matching image1.png) */}
+                    <FeaturedOfferAd variant="banner" offer={featuredOffer} />
+
+                    <QuestionDetailView
+                      selectedQuestionDetail={selectedQuestionDetail}
+                      onLikePost={handleLikePost}
+                      onUserClick={handleUserClick}
+                      onEditPost={(p) => setEditingPost(p)}
+                      aiHelpful={aiHelpful}
+                      setAiHelpful={setAiHelpful}
+                      currentUserId={currentUserId}
+                      resolveImageUrl={resolveImageUrl}
+                      getAvatar={getAvatar}
+                      formatTimeAgo={formatTimeAgo}
+                      onCommentAdded={(postId, updatedComments) => {
+                        const newCount = updatedComments.length;
+                        setPosts(prevPosts =>
+                          prevPosts.map(p => (p._id === postId ? { ...p, comments: updatedComments, commentsCount: newCount } : p))
+                        );
+                        if (selectedQuestionDetail && selectedQuestionDetail._id === postId) {
+                          setSelectedQuestionDetail(prev => ({
+                            ...prev,
+                            comments: updatedComments,
+                            commentsCount: newCount
+                          }));
+                        }
+                      }}
+                    />
+                  </>
                 )}
               </div>
 

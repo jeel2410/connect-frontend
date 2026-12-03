@@ -1449,6 +1449,11 @@ export const createCard = async (cardData) => {
       formData.append("offer_image", cardData.offer_image);
     }
 
+    // Append ad image if it's a File
+    if (cardData.ad_image instanceof File) {
+      formData.append("ad_image", cardData.ad_image);
+    }
+
     if (cardData.isActive !== undefined) {
       formData.append("isActive", cardData.isActive.toString());
     }
@@ -1559,6 +1564,11 @@ export const updateCard = async (cardId, cardData) => {
     // Append offer image if it's a File (only if it's a new file)
     if (cardData.offer_image instanceof File) {
       formData.append("offer_image", cardData.offer_image);
+    }
+
+    // Append ad image if it's a File (only if it's a new file)
+    if (cardData.ad_image instanceof File) {
+      formData.append("ad_image", cardData.ad_image);
     }
 
     if (cardData.isActive !== undefined) {
