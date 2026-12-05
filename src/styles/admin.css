@@ -1912,11 +1912,18 @@
 
 .stat-card-details {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   background-color: #F8F9FA;
   border-radius: 12px;
   padding: 12px;
   text-align: center;
+}
+
+@media (max-width: 640px) {
+  .stat-card-details {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .stat-detail-item {
@@ -1952,6 +1959,10 @@
 
 .failed-color {
   color: #ef4444;
+}
+
+.opened-color {
+  color: #2563eb;
 }
 
 /* Manual Trigger Section */

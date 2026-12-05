@@ -62,6 +62,7 @@ const FeaturedOfferAd = ({ variant = "banner", offer: offerProp = undefined }) =
       fetch(`${API_BASE_URL}/api/list/cards/${offer._id}/click`, {
         method: "POST",
         headers,
+        body: JSON.stringify({ source: "ad" }),
       }).catch(() => {});
     } catch (err) {
       console.error("Error tracking featured offer click:", err);

@@ -46,10 +46,10 @@ const getDefaultTestEmail = () => {
 const ScheduledMailers = () => {
   const [totalVerifiedEmails, setTotalVerifiedEmails] = useState(0);
   const [stats, setStats] = useState({
-    INCOMPLETE_PROFILE: { pending: 0, sent: 0, failed: 0 },
-    CITY_INDUSTRY_SNAPSHOT: { pending: 0, sent: 0, failed: 0 },
-    OFFER_OF_THE_DAY: { pending: 0, sent: 0, failed: 0 },
-    ASK_SHARE: { pending: 0, sent: 0, failed: 0 }
+    INCOMPLETE_PROFILE: { pending: 0, sent: 0, failed: 0, uniqueOpens: 0 },
+    CITY_INDUSTRY_SNAPSHOT: { pending: 0, sent: 0, failed: 0, uniqueOpens: 0 },
+    OFFER_OF_THE_DAY: { pending: 0, sent: 0, failed: 0, uniqueOpens: 0 },
+    ASK_SHARE: { pending: 0, sent: 0, failed: 0, uniqueOpens: 0 }
   });
 
   const [settings, setSettings] = useState({
@@ -514,158 +514,6 @@ const ScheduledMailers = () => {
 
       {/* Metrics Cards */}
       <div className="mailer-stats-grid">
-        {/* Card 1 */}
-        <div className="mailer-stat-card">
-          <div className="stat-card-header">
-            <div className="stat-icon-wrapper incomplete-icon">
-              <Mail size={22} />
-            </div>
-            <div>
-              <h3>Incomplete Profile Mailers</h3>
-              <p>Weekly batch split into 7 days</p>
-              <span style={{ fontSize: "11px", color: "#777E90", display: "block", marginTop: "2px" }}>
-                Runs: <strong>Sundays at 9:00 PM</strong> | Sends: <strong>Daily at 9:00 AM</strong>
-              </span>
-            </div>
-          </div>
-          <div className="stat-card-details">
-            <div className="stat-detail-item">
-              <span className="label">Pending</span>
-              <span className="value pending-color">
-                {loadingStats ? "..." : stats.INCOMPLETE_PROFILE.pending}
-              </span>
-            </div>
-            <div className="stat-detail-item">
-              <span className="label">Sent</span>
-              <span className="value sent-color">
-                {loadingStats ? "..." : stats.INCOMPLETE_PROFILE.sent}
-              </span>
-            </div>
-            <div className="stat-detail-item">
-              <span className="label">Failed</span>
-              <span className="value failed-color">
-                {loadingStats ? "..." : stats.INCOMPLETE_PROFILE.failed}
-              </span>
-            </div>
-          </div>
-          
-          <div className="mailer-config-section" style={{ borderTop: "1px solid #E4E6EB", paddingTop: "16px", marginTop: "4px", display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: "13px", fontWeight: "600", color: "#374151" }}>Enable Automatic Cron</span>
-              <label className="switch" style={{ position: "relative", display: "inline-block", width: "40px", height: "20px" }}>
-                <input 
-                  type="checkbox" 
-                  checked={settings.INCOMPLETE_PROFILE?.isEnabled ?? true} 
-                  onChange={(e) => handleToggleChange("INCOMPLETE_PROFILE", e.target.checked)}
-                  style={{ opacity: 0, width: 0, height: 0 }}
-                />
-                <span className="slider round" style={{ position: "absolute", cursor: "pointer", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: (settings.INCOMPLETE_PROFILE?.isEnabled ?? true) ? "#EA650A" : "#ccc", transition: ".4s", borderRadius: "20px" }}>
-                  <span style={{ position: "absolute", content: "''", height: "14px", width: "14px", left: (settings.INCOMPLETE_PROFILE?.isEnabled ?? true) ? "22px" : "3px", bottom: "3px", backgroundColor: "white", transition: ".4s", borderRadius: "50%" }}></span>
-                </span>
-              </label>
-            </div>
-
-            {/* Schedule Timing & Days Selector */}
-            <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <div>
-                <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
-                  Active Days of Week
-                </label>
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                  {DAYS_OF_WEEK.map(d => {
-                    const isSelected = (scheduleInputs.INCOMPLETE_PROFILE?.daysOfWeek || []).includes(d.value);
-                    return (
-                      <button
-                        key={d.value}
-                        type="button"
-                        onClick={() => handleDayToggle("INCOMPLETE_PROFILE", d.value)}
-                        style={{
-                          border: isSelected ? "1px solid #EA650A" : "1px solid #CBD5E1",
-                          background: isSelected ? "#EA650A" : "#FFFFFF",
-                          color: isSelected ? "#FFFFFF" : "#475569",
-                          borderRadius: "6px",
-                          padding: "4px 8px",
-                          fontSize: "11px",
-                          fontWeight: "600",
-                          cursor: "pointer",
-                          transition: "all 0.15s ease"
-                        }}
-                      >
-                        {d.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
-                    Send Time
-                  </label>
-                  <input
-                    type="time"
-                    value={scheduleInputs.INCOMPLETE_PROFILE?.sendTime || "09:00"}
-                    onChange={(e) => handleTimeChange("INCOMPLETE_PROFILE", e.target.value)}
-                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: "11px", fontWeight: "600", color: "#64748B", textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
-                    Specific Date (Opt.)
-                  </label>
-                  <input
-                    type="date"
-                    value={scheduleInputs.INCOMPLETE_PROFILE?.specificDate || ""}
-                    onChange={(e) => handleDateChange("INCOMPLETE_PROFILE", e.target.value)}
-                    style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12px", background: "white", boxSizing: "border-box" }}
-                  />
-                </div>
-              </div>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-              <label style={{ fontSize: "11px", fontWeight: "600", color: "#777E90", textTransform: "uppercase" }}>Email Subject</label>
-              <input 
-                type="text" 
-                value={subjectInputs.INCOMPLETE_PROFILE || ""} 
-                onChange={(e) => handleSubjectInputChange("INCOMPLETE_PROFILE", e.target.value)}
-                style={{ padding: "6px 12px", borderRadius: "8px", border: "1px solid #E4E6EB", fontSize: "13px" }}
-                placeholder="Enter email subject line..."
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-              <label style={{ fontSize: "11px", fontWeight: "600", color: "#777E90", textTransform: "uppercase" }}>Email HTML Body</label>
-              <textarea 
-                value={bodyInputs.INCOMPLETE_PROFILE || ""} 
-                onChange={(e) => handleBodyInputChange("INCOMPLETE_PROFILE", e.target.value)}
-                style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #E4E6EB", fontSize: "12px", fontFamily: "monospace", minHeight: "100px", resize: "vertical" }}
-                placeholder="Enter HTML email body..."
-              />
-              <span style={{ fontSize: "10px", color: "#777E90" }}>Supported Placeholders: <strong>{"{name}"}</strong></span>
-            </div>
-            <button 
-              onClick={() => handleSaveSettings("INCOMPLETE_PROFILE")}
-              disabled={savingType === "INCOMPLETE_PROFILE"}
-              style={{ width: "100%", padding: "8px 12px", backgroundColor: "#EA650A", color: "white", border: "none", borderRadius: "8px", fontSize: "13px", fontWeight: "600", cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center" }}
-            >
-              {savingType === "INCOMPLETE_PROFILE" ? "Saving..." : "Save Settings"}
-            </button>
-            {saveFeedback.cardType === "INCOMPLETE_PROFILE" && (
-              <div style={{ fontSize: "12px", fontWeight: "500", color: saveFeedback.type === "success" ? "#10b981" : "#ef4444", textAlign: "center", marginTop: "2px" }}>
-                {saveFeedback.message}
-              </div>
-            )}
-          </div>
-
-          <button 
-            className="test-mail-btn"
-            onClick={() => handleTestMailClick("INCOMPLETE_PROFILE")}
-          >
-            <Mail size={14} />
-            Test Mail
-          </button>
-        </div>
-
         {/* Card 2 */}
         <div className="mailer-stat-card">
           <div className="stat-card-header">
@@ -697,6 +545,12 @@ const ScheduledMailers = () => {
               <span className="label">Failed</span>
               <span className="value failed-color">
                 {loadingStats ? "..." : stats.CITY_INDUSTRY_SNAPSHOT.failed}
+              </span>
+            </div>
+            <div className="stat-detail-item">
+              <span className="label">Unique Opens</span>
+              <span className="value opened-color">
+                {loadingStats ? "..." : (stats.CITY_INDUSTRY_SNAPSHOT.uniqueOpens || 0)}
               </span>
             </div>
           </div>
@@ -851,6 +705,12 @@ const ScheduledMailers = () => {
                 {loadingStats ? "..." : stats.OFFER_OF_THE_DAY.failed}
               </span>
             </div>
+            <div className="stat-detail-item">
+              <span className="label">Unique Opens</span>
+              <span className="value opened-color">
+                {loadingStats ? "..." : (stats.OFFER_OF_THE_DAY.uniqueOpens || 0)}
+              </span>
+            </div>
           </div>
 
           <div className="mailer-config-section" style={{ borderTop: "1px solid #E4E6EB", paddingTop: "16px", marginTop: "4px", display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -1001,6 +861,12 @@ const ScheduledMailers = () => {
               <span className="label">Failed</span>
               <span className="value failed-color">
                 {loadingStats ? "..." : (stats.ASK_SHARE?.failed || 0)}
+              </span>
+            </div>
+            <div className="stat-detail-item">
+              <span className="label">Unique Opens</span>
+              <span className="value opened-color">
+                {loadingStats ? "..." : (stats.ASK_SHARE?.uniqueOpens || 0)}
               </span>
             </div>
           </div>

@@ -140,12 +140,12 @@ const Dashboard = () => {
     {
       id: "offers",
       trendStatId: "offer-clicks",
-      trendTitle: "Total Offer Clicks",
+      trendTitle: "Offer Clicks",
       title: "Total Offers",
       value: stats?.totalOffers || 0,
       icon: CreditCard,
       color: "amber",
-      description: `Total Offer Clicks: ${(stats?.totalOfferClicks || 0).toLocaleString()}`,
+      description: `Clicks: ${(stats?.totalOfferClicks || 0).toLocaleString()} | Ad Clicks: ${(stats?.totalAdClicks || 0).toLocaleString()}`,
       accentBg: "linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%)",
       iconColor: "#B45309",
       borderColor: "#FBBF24",
@@ -189,7 +189,7 @@ const Dashboard = () => {
       value: stats?.totalChatMessages || 0,
       icon: MessageSquare,
       color: "indigo",
-      description: "Conversations exchanged on Connect",
+      description: `Conversations: ${(stats?.totalChatConversations || 0).toLocaleString()}`,
       accentBg: "linear-gradient(135deg, #E0E7FF 0%, #C7D2FE 100%)",
       iconColor: "#4338CA",
       borderColor: "#818CF8",
@@ -691,6 +691,14 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                         {maxPoint ? `${maxPoint.count} (${maxPoint.date})` : "-"}
                       </span>
                     </div>
+                    {statId === "messages" && (
+                      <div className="trend-summary-card">
+                        <span className="summary-label">Total Conversations</span>
+                        <span className="summary-val" style={{ color: currentTheme.main }}>
+                          {(stats?.totalChatConversations || 0).toLocaleString()}
+                        </span>
+                      </div>
+                    )}
                   </>
                 )}
               </div>

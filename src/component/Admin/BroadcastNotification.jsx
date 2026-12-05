@@ -10,7 +10,10 @@ import {
   sendTestOfferEmail,
   sendTestGeneralSms,
   sendTestIncompleteSms,
-  getTargetedEmailUserCount
+  getTargetedEmailUserCount,
+  getIncompleteProfileEmailCount,
+  sendIncompleteProfileEmailBroadcast,
+  sendTestIncompleteProfileEmail
 } from "../../utils/adminApi";
 import { getCookie, getUserProfile } from "../../utils/auth";
 import API_BASE_URL from "../../utils/config";
@@ -1231,6 +1234,352 @@ function GeneralSmsSection() {
   );
 }
 
+// ─── Incomplete Profile Email Section ─────────────────────────────────────────
+
+const INCOMPLETE_EMAIL_STAGE_OPTIONS = [
+  {
+    value: "email_verified",
+    label: "Just Done Email Verification",
+    hint: "Verified email users who haven't added their basic profile details yet",
+    defaultSubject: "Welcome! Complete Your Basic Profile on Connect India 🚀",
+    defaultBody: `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">Your email is verified! 🎉</h2>
+<p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
+  Thanks for verifying your email on Connect India. You're just one quick step away — add your basic profile details so professionals and businesses in your city can start discovering you.
+</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;margin-bottom:24px;">
+  <tr>
+    <td style="padding:20px 24px;">
+      <p style="margin:0 0 12px;color:#081332;font-weight:600;font-size:14px;">Quick steps to set up your basic profile:</p>
+      <ul style="margin:0;padding-left:18px;color:#6b7280;font-size:14px;line-height:2;">
+        <li>Add your Full Name or Business Name</li>
+        <li>Choose your City &amp; Pincode</li>
+        <li>Select your Industry &amp; Current Role</li>
+      </ul>
+    </td>
+  </tr>
+</table>`
+  },
+  {
+    value: "basic_profile",
+    label: "Just Done Basic Profile",
+    hint: "Verified users who completed basic profile but haven't finished their full profile",
+    defaultSubject: "Great Start, {name}! Finish Your Connect India Profile ✨",
+    defaultBody: `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">You're almost there, {name}! ✨</h2>
+<p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
+  Great job completing your basic profile on Connect India! Take a moment to finish the remaining details and unlock 3x higher visibility, tailored network matches, and Ask &amp; Share recommendations.
+</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;margin-bottom:24px;">
+  <tr>
+    <td style="padding:20px 24px;">
+      <p style="margin:0 0 12px;color:#081332;font-weight:600;font-size:14px;">Complete these final details:</p>
+      <ul style="margin:0;padding-left:18px;color:#6b7280;font-size:14px;line-height:2;">
+        <li>Upload a professional Profile Photo</li>
+        <li>Add your Position &amp; Company details</li>
+        <li>Select your Hobbies, Interests &amp; Skills</li>
+      </ul>
+    </td>
+  </tr>
+</table>`
+  },
+  {
+    value: "incomplete_profile",
+    label: "Incomplete Profile (All)",
+    hint: "All verified users whose full profile is currently incomplete",
+    defaultSubject: "Action Required: Complete your Connect India profile! 🚀",
+    defaultBody: `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">Complete your profile, {name}! 🚀</h2>
+<p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
+  We noticed that your profile is incomplete. Completing your profile helps you gain 3x more professional visibility, connect with people in your industry, and get discovered by top companies.
+</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;margin-bottom:24px;">
+  <tr>
+    <td style="padding:20px 24px;">
+      <p style="margin:0 0 12px;color:#081332;font-weight:600;font-size:14px;">Here is what's missing on your profile:</p>
+      <ul style="margin:0;padding-left:18px;color:#6b7280;font-size:14px;line-height:2;">
+        <li>Add a professional Profile Image</li>
+        <li>Select your City &amp; Industry</li>
+        <li>Add your current Position &amp; Company</li>
+        <li>Specify your Hobbies, Interests, &amp; Skills</li>
+      </ul>
+    </td>
+  </tr>
+</table>`
+  }
+];
+
+function IncompleteProfileEmailSection() {
+  const initialStage = INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
+  const [stage, setStage] = useState(initialStage.value);
+  const [days, setDays] = useState("all");
+  const [subject, setSubject] = useState(initialStage.defaultSubject);
+  const [htmlContent, setHtmlContent] = useState(initialStage.defaultBody);
+  const [userCount, setUserCount] = useState(0);
+  const [loadingCount, setLoadingCount] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
+
+  const [showPasscodeModal, setShowPasscodeModal] = useState(false);
+  const [showTestModal, setShowTestModal] = useState(false);
+  const [testEmail, setTestEmail] = useState("");
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testFeedback, setTestFeedback] = useState({ type: "", message: "" });
+
+  const activeStageMeta = INCOMPLETE_EMAIL_STAGE_OPTIONS.find(o => o.value === stage) || INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
+
+  useEffect(() => {
+    const fetchCount = async () => {
+      try {
+        setLoadingCount(true);
+        const response = await getIncompleteProfileEmailCount(stage, days);
+        if (response.success) {
+          setUserCount(response.data.count);
+        }
+      } catch (err) {
+        console.error("Error fetching incomplete profile email count:", err);
+      } finally {
+        setLoadingCount(false);
+      }
+    };
+    fetchCount();
+  }, [stage, days]);
+
+  const handleStageChange = (newStage) => {
+    setStage(newStage);
+    setError(null);
+    setSuccessMsg(null);
+    const matched = INCOMPLETE_EMAIL_STAGE_OPTIONS.find(o => o.value === newStage);
+    if (matched) {
+      setSubject(matched.defaultSubject);
+      setHtmlContent(matched.defaultBody);
+    }
+  };
+
+  const handleOpenTestModal = () => {
+    if (!subject.trim()) return setError("Please enter an email subject first to send a test mail");
+    if (!htmlContent.trim()) return setError("Please enter the email message content first to send a test mail");
+    setTestEmail(getDefaultTestEmail());
+    setTestFeedback({ type: "", message: "" });
+    setShowTestModal(true);
+  };
+
+  const handleSendTestMail = async (e) => {
+    e.preventDefault();
+    if (!testEmail.trim()) return;
+    try {
+      setSendingTest(true);
+      setTestFeedback({ type: "", message: "" });
+      const response = await sendTestIncompleteProfileEmail({
+        email: testEmail.trim(),
+        stage,
+        subject: subject.trim(),
+        htmlContent: htmlContent.trim()
+      });
+      if (response.success) {
+        setTestFeedback({ type: "success", message: "Test email sent successfully to " + testEmail });
+        setTimeout(() => setShowTestModal(false), 2000);
+      } else {
+        setTestFeedback({ type: "error", message: response.message || "Failed to send test email" });
+      }
+    } catch (err) {
+      setTestFeedback({ type: "error", message: err.message || "Failed to send test email" });
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!subject.trim()) return setError("Please enter an email subject");
+    if (!htmlContent.trim()) return setError("Please enter the email message content");
+    if (userCount === 0) return setError("No users match the selected criteria");
+    setShowPasscodeModal(true);
+  };
+
+  const executeSend = async () => {
+    try {
+      setSubmitting(true);
+      setError(null);
+      setSuccessMsg(null);
+      const response = await sendIncompleteProfileEmailBroadcast({
+        stage,
+        days,
+        subject: subject.trim(),
+        htmlContent: htmlContent.trim()
+      });
+      if (response.success) {
+        const { sent = 0, skipped = 0 } = response.data || {};
+        setSuccessMsg(`Incomplete profile mailer sent to ${sent} user${sent !== 1 ? "s" : ""}${skipped > 0 ? ` (${skipped} skipped)` : ""}.`);
+        setTimeout(() => setSuccessMsg(null), 8000);
+      } else {
+        setError(response.message || "Failed to send incomplete profile email broadcast");
+      }
+    } catch (err) {
+      setError(err.message || "Failed to send email broadcast. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div style={{ background: "#fff", border: "1px solid #E4E6EB", borderRadius: 14, padding: "28px 32px", marginBottom: 24 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 10, background: "#FFF7ED", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Mail size={18} style={{ color: "#EA650A" }} />
+        </div>
+        <div>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#09122E", fontFamily: "Basier Square, sans-serif" }}>Incomplete Profile Mailer</h3>
+          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>Send targeted reminder emails by onboarding completion stage</p>
+        </div>
+      </div>
+
+      <div style={{ height: 1, background: "#E4E6EB", margin: "20px 0" }} />
+
+      <StatusBanner error={error} success={successMsg} />
+
+      <form onSubmit={handleSubmit}>
+        <div style={{ display: "flex", gap: 20, marginBottom: 16, flexWrap: "wrap" }}>
+          <div className="form-groups" style={{ flex: 2, minWidth: 220, marginBottom: 0 }}>
+            <label>Target User Stage <span style={{ color: "#EC7523" }}>*</span></label>
+            <select
+              className="form-input"
+              value={stage}
+              onChange={(e) => handleStageChange(e.target.value)}
+              disabled={submitting}
+            >
+              {INCOMPLETE_EMAIL_STAGE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+            <p style={{ margin: "6px 0 0 0", fontSize: 12, color: "#64748B" }}>
+              {activeStageMeta.hint}
+            </p>
+          </div>
+
+          <div className="form-groups" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
+            <label>Active Users Window</label>
+            <select
+              className="form-input"
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              disabled={submitting}
+            >
+              <option value="7">Active in last 7 days</option>
+              <option value="15">Active in last 15 days</option>
+              <option value="30">Active in last 30 days</option>
+              <option value="45">Active in last 45 days</option>
+              <option value="all">All Users (Any time)</option>
+            </select>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 160, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
+            <div style={{ background: "#fff", width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
+              <Users size={16} style={{ color: "#64748B" }} />
+            </div>
+            <div>
+              <p style={{ margin: 0, fontSize: 11, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", fontWeight: 600 }}>Target Users</p>
+              <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#0F172A" }}>
+                {loadingCount ? "..." : userCount}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="form-groups">
+          <label>Email Subject <span style={{ color: "#EC7523" }}>*</span></label>
+          <input
+            type="text"
+            className="form-input"
+            value={subject}
+            onChange={(e) => { setSubject(e.target.value); setError(null); }}
+            placeholder="Enter email subject..."
+            disabled={submitting}
+          />
+        </div>
+
+        <div className="form-groups">
+          <label>Email Content (HTML) <span style={{ color: "#EC7523" }}>*</span></label>
+          <textarea
+            className="form-input"
+            value={htmlContent}
+            onChange={(e) => { setHtmlContent(e.target.value); setError(null); }}
+            placeholder="Enter email message..."
+            rows={7}
+            disabled={submitting}
+            style={{ resize: "vertical", fontFamily: "monospace", fontSize: 12 }}
+          />
+          <p style={{ margin: "4px 0 0 0", fontSize: 11, color: "#94A3B8" }}>
+            Supported Placeholders: <code>{"{name}"}</code> (auto-wrapped in branded Connect India template with stage CTA button).
+          </p>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={submitting || userCount === 0}
+            style={{ background: "#EA650A" }}
+            onMouseEnter={e => { if (!submitting && userCount > 0) e.currentTarget.style.background = "#D45606"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "#EA650A"; }}
+          >
+            <Mail size={15} />
+            {submitting ? "Sending Emails..." : "Send Incomplete Profile Mailer"}
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleOpenTestModal}
+            disabled={submitting}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 18px",
+              borderRadius: 8,
+              border: "1px solid #EA650A",
+              background: "#FFF7ED",
+              color: "#EA650A",
+              fontWeight: 600,
+              fontSize: 14,
+              cursor: "pointer",
+              transition: "all 0.2s"
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = "#FFEDD5"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "#FFF7ED"; }}
+          >
+            <Send size={15} />
+            Test Mail
+          </button>
+        </div>
+      </form>
+
+      <TestModal
+        isOpen={showTestModal}
+        onClose={() => setShowTestModal(false)}
+        title={`Send Test Mail (${activeStageMeta.label})`}
+        label="Test Email Address"
+        placeholder="e.g. admin@connect.in"
+        value={testEmail}
+        onChange={setTestEmail}
+        onSubmit={handleSendTestMail}
+        loading={sendingTest}
+        feedback={testFeedback}
+        icon={Mail}
+        buttonText="Send Test Email"
+      />
+
+      <PasscodeModal
+        isOpen={showPasscodeModal}
+        onClose={() => setShowPasscodeModal(false)}
+        onConfirm={executeSend}
+        actionTitle={`Incomplete Profile Email (${activeStageMeta.label})`}
+        requiredPasscode="5533"
+      />
+    </div>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function BroadcastNotification() {
@@ -1243,6 +1592,7 @@ export default function BroadcastNotification() {
       </div>
 
       <div style={{ maxWidth: 720 }}>
+        <IncompleteProfileEmailSection />
         <GeneralSmsSection />
         <IncompleteProfileSmsSection />
         <PushSection />

@@ -84,6 +84,7 @@ const CardManagement = () => {
   const [sendingSms, setSendingSms] = useState(false);
   const itemsPerPage = 10;
   const [clickFilterDays, setClickFilterDays] = useState("all");
+  const [clickSourceFilter, setClickSourceFilter] = useState("all");
   const [broadcastScope, setBroadcastScope] = useState("single"); // "single" or "all"
   const [allClickersCount, setAllClickersCount] = useState(0);
   const [loadingAllClickersCount, setLoadingAllClickersCount] = useState(false);
@@ -251,14 +252,15 @@ const CardManagement = () => {
     }
   };
 
-  const handleViewClicks = async (card, days = "all") => {
+  const handleViewClicks = async (card, days = "all", source = "all") => {
     setSelectedCardForClicks(card);
     setIsClicksModalOpen(true);
     setLoadingClicks(true);
     setClicksError(null);
     setClickFilterDays(days);
+    setClickSourceFilter(source);
     try {
-      const response = await getCardClicks(card._id, days);
+      const response = await getCardClicks(card._id, days, source);
       if (response.success && response.data) {
         setSelectedCardClicks(response.data.clicks || []);
       } else {
@@ -843,6 +845,7 @@ const CardManagement = () => {
               <th>Targeting</th>
               <th>Views</th>
               <th>Clicks</th>
+              <th>Ad Clicks</th>
               <th>Offer Active</th>
               <th>Show in Popup</th>
               <th>In Mailer</th>
@@ -852,19 +855,19 @@ const CardManagement = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="13" className="empty-state">
+                <td colSpan="14" className="empty-state">
                   Loading...
                 </td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan="13" className="empty-state" style={{ color: "red" }}>
+                <td colSpan="14" className="empty-state" style={{ color: "red" }}>
                   {error}
                 </td>
               </tr>
             ) : cards.length === 0 ? (
               <tr>
-                <td colSpan="13" className="empty-state">
+                <td colSpan="14" className="empty-state">
                   No cards found
                 </td>
               </tr>
@@ -922,7 +925,7 @@ const CardManagement = () => {
                   </td>
                   <td>
                     <button
-                      onClick={() => handleViewClicks(card)}
+                      onClick={() => handleViewClicks(card, "all", "offer")}
                       style={{
                         background: "none",
                         border: "none",
@@ -930,10 +933,27 @@ const CardManagement = () => {
                         padding: 0,
                         textAlign: "left"
                       }}
-                      title="View Click Details"
+                      title="View Offer Click Details"
                     >
                       <span className="badge" style={{ backgroundColor: '#e3f2fd', color: '#0d47a1', padding: '4px 8px', borderRadius: '4px', fontWeight: 'bold', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <Users size={12} /> {card.clicks || 0}
+                      </span>
+                    </button>
+                  </td>
+                  <td>
+                    <button
+                      onClick={() => handleViewClicks(card, "all", "ad")}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        padding: 0,
+                        textAlign: "left"
+                      }}
+                      title="View Ad Click Details"
+                    >
+                      <span className="badge" style={{ backgroundColor: '#fff7ed', color: '#c2410c', padding: '4px 8px', borderRadius: '4px', fontWeight: 'bold', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Users size={12} /> {card.adClicks || 0}
                       </span>
                     </button>
                   </td>
@@ -2299,7 +2319,10 @@ const CardManagement = () => {
               <div>
                 <h3 style={{ margin: 0, fontSize: "1.25rem", color: "#1f2937" }}>Users Who Clicked</h3>
                 <p style={{ margin: "4px 0 0 0", fontSize: "0.875rem", color: "#6b7280" }}>
-                  Offer: <strong>{selectedCardForClicks?.name}</strong>
+                  Offer: <strong>{selectedCardForClicks?.name}</strong>{" "}
+                  <span>
+                    ({clickSourceFilter === "ad" ? "Ad Clicks" : clickSourceFilter === "offer" ? "Clicks" : "All Clicks"})
+                  </span>
                 </p>
               </div>
               <button className="modal-close-btn" onClick={() => setIsClicksModalOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af" }}>
@@ -2313,7 +2336,7 @@ const CardManagement = () => {
                   <span style={{ fontSize: "14px", fontWeight: "500", color: "#4b5563" }}>Timeframe:</span>
                   <select
                     value={clickFilterDays}
-                    onChange={(e) => handleViewClicks(selectedCardForClicks, e.target.value)}
+                    onChange={(e) => handleViewClicks(selectedCardForClicks, e.target.value, clickSourceFilter)}
                     style={{
                       padding: "6px 12px",
                       fontSize: "14px",

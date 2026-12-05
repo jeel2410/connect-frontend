@@ -2237,9 +2237,10 @@ export const updatePopupSetting = async (isPopupEnabled) => {
   }
 };
 
-export const getCardClicks = async (cardId, days = "all") => {
+export const getCardClicks = async (cardId, days = "all", source = "all") => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/cards/${cardId}/clicks?days=${days}`, {
+    const query = new URLSearchParams({ days, source });
+    const response = await fetch(`${API_BASE_URL}/api/admin/cards/${cardId}/clicks?${query.toString()}`, {
       method: "GET",
       headers: getAuthHeaders(),
     });
@@ -2791,6 +2792,70 @@ export const getStageIncompleteCounts = async (days = "all") => {
     return await response.json();
   } catch (error) {
     console.error("Error fetching stage incomplete counts:", error);
+    throw error;
+  }
+};
+
+export const getIncompleteProfileEmailCount = async (stage = "incomplete_profile", days = "all") => {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/admin/notifications/broadcast-incomplete-profile-email-count?stage=${encodeURIComponent(stage)}&days=${encodeURIComponent(days)}`,
+      {
+        method: "GET",
+        headers: {
+          ...getAuthHeaders(),
+        },
+      }
+    );
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to fetch incomplete profile email user count");
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Error fetching incomplete profile email count:", error);
+    throw error;
+  }
+};
+
+export const sendIncompleteProfileEmailBroadcast = async (data) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-incomplete-profile-email`, {
+      method: "POST",
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to send incomplete profile email broadcast");
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Error sending incomplete profile email broadcast:", error);
+    throw error;
+  }
+};
+
+export const sendTestIncompleteProfileEmail = async (data) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/test-incomplete-profile-email`, {
+      method: "POST",
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to send test email");
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Error sending test incomplete profile email:", error);
     throw error;
   }
 };
