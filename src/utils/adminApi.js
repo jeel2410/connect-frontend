@@ -2860,6 +2860,113 @@ export const sendTestIncompleteProfileEmail = async (data) => {
   }
 };
 
+export const getSharePrompts = async (filters = {}) => {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== "") {
+      params.set(k, String(v).trim());
+    }
+  });
+  const qs = params.toString();
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts${qs ? `?${qs}` : ""}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to fetch share prompts");
+  return data;
+};
+
+export const getSharePromptsAnalytics = async (filters = {}) => {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== "") {
+      params.set(k, String(v).trim());
+    }
+  });
+  const qs = params.toString();
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts/analytics${qs ? `?${qs}` : ""}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to fetch share prompt analytics");
+  return data;
+};
+
+export const createSharePrompt = async (payload) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts`, {
+    method: "POST",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to create share prompt");
+  return data;
+};
+
+export const updateSharePrompt = async (id, payload) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts/${id}`, {
+    method: "PUT",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to update share prompt");
+  return data;
+};
+
+export const toggleSharePrompt = async (id) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts/${id}/toggle`, {
+    method: "PATCH",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to toggle share prompt");
+  return data;
+};
+
+export const deleteSharePrompt = async (id) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to delete share prompt");
+  return data;
+};
+
+export const updateSharePromptSettings = async (settings) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts/settings`, {
+    method: "PUT",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ settings }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to update share prompt settings");
+  return data;
+};
+
+export const shareSinglePromptNow = async (id) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts/${id}/share-now`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to publish share prompt");
+  return data;
+};
+
+export const runDailySharePromptsNow = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/share-prompts/run-daily`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to run daily share prompts");
+  return data;
+};
+
 
 
 

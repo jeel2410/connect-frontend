@@ -21,6 +21,8 @@ import SportManagement from "../component/Admin/SportManagement";
 import PositionManagement from "../component/Admin/PositionManagement";
 import SharedPostManagement from "../component/Admin/SharedPostManagement";
 import ScheduledMailers from "../component/Admin/ScheduledMailers";
+import SharePrompts from "../component/Admin/SharePrompts";
+import QueryAnalytics from "../component/Admin/QueryAnalytics";
 import "../styles/admin.css";
 
 const Admin = () => {
@@ -36,57 +38,59 @@ const Admin = () => {
       <div className="admin-layout">
         <AdminSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="admin-main-content">
-          <div className="admin-content-header">
-            <h1 className="admin-title">
-              {activeTab === "dashboard" && "Dashboard"}
-              {activeTab === "users" && "User Management"}
-              {activeTab === "businesses" && "Business Management"}
-              {activeTab === "post-approvals" && "Topic Approval"}
-              {activeTab === "shared-posts" && "Topics"}
-              {activeTab === "cards" && "Offer Management"}
-              {activeTab === "broadcast" && "Broadcast Notification"}
-              {activeTab === "inquiries" && "Inquiry Management"}
-              {activeTab === "auth-banners" && "Auth Banner Management"}
-              {activeTab === "traffic-sources" && "Traffic Sources"}
-              {activeTab === "scheduled-mailers" && "Scheduled Mailers"}
-              {isRegField && `Registration Fields — ${REGISTRATION_FIELD_ITEMS.find((f) => f.id === effectiveRegTab)?.label || "Registration Fields"}`}
-            </h1>
-            <p className="admin-subtitle">
-              {activeTab === "dashboard" && "Platform overview and core metrics snapshot"}
-              {activeTab === "users" && "View and manage all users"}
-              {activeTab === "businesses" && "View and manage registered businesses"}
-              {activeTab === "post-approvals" && "Review and approve/reject newly submitted topics"}
-              {activeTab === "shared-posts" && "View, disable, or permanently delete live topics"}
-              {activeTab === "cards" && "Add, edit, and delete Offers"}
-              {activeTab === "broadcast" && "Send notifications to all users"}
-              {activeTab === "inquiries" && "View all inquiries and import from CSV"}
-              {activeTab === "auth-banners" && "Manage desktop and mobile banners for login, OTP, and profile verification screens"}
-              {activeTab === "traffic-sources" && "View registered user counts by traffic source parameters"}
-              {activeTab === "scheduled-mailers" && "Monitor automated mail queues, view send logs, and manually trigger tasks"}
-              {isRegField && `Manage dropdown, filter, and profile options for ${REGISTRATION_FIELD_ITEMS.find((f) => f.id === effectiveRegTab)?.label.toLowerCase() || "registration"}.`}
-            </p>
+          {activeTab !== "share-prompts" && activeTab !== "query-analytics" && (
+            <div className="admin-content-header">
+              <h1 className="admin-title">
+                {activeTab === "dashboard" && "Dashboard"}
+                {activeTab === "users" && "User Management"}
+                {activeTab === "businesses" && "Business Management"}
+                {activeTab === "post-approvals" && "Topic Approval"}
+                {activeTab === "shared-posts" && "Topics"}
+                {activeTab === "cards" && "Offer Management"}
+                {activeTab === "broadcast" && "Broadcast Notification"}
+                {activeTab === "inquiries" && "Inquiry Management"}
+                {activeTab === "auth-banners" && "Auth Banner Management"}
+                {activeTab === "traffic-sources" && "Traffic Sources"}
+                {activeTab === "scheduled-mailers" && "Scheduled Mailers"}
+                {isRegField && `Registration Fields — ${REGISTRATION_FIELD_ITEMS.find((f) => f.id === effectiveRegTab)?.label || "Registration Fields"}`}
+              </h1>
+              <p className="admin-subtitle">
+                {activeTab === "dashboard" && "Platform overview and core metrics snapshot"}
+                {activeTab === "users" && "View and manage all users"}
+                {activeTab === "businesses" && "View and manage registered businesses"}
+                {activeTab === "post-approvals" && "Review and approve/reject newly submitted topics"}
+                {activeTab === "shared-posts" && "View, disable, or permanently delete live topics"}
+                {activeTab === "cards" && "Add, edit, and delete Offers"}
+                {activeTab === "broadcast" && "Send notifications to all users"}
+                {activeTab === "inquiries" && "View all inquiries and import from CSV"}
+                {activeTab === "auth-banners" && "Manage desktop and mobile banners for login, OTP, and profile verification screens"}
+                {activeTab === "traffic-sources" && "View registered user counts by traffic source parameters"}
+                {activeTab === "scheduled-mailers" && "Monitor automated mail queues, view send logs, and manually trigger tasks"}
+                {isRegField && `Manage dropdown, filter, and profile options for ${REGISTRATION_FIELD_ITEMS.find((f) => f.id === effectiveRegTab)?.label.toLowerCase() || "registration"}.`}
+              </p>
 
-            {/* Registration Fields Horizontal Sub-Navigation */}
-            {isRegField && (
-              <div className="registration-fields-subnav">
-                {REGISTRATION_FIELD_ITEMS.map((field) => {
-                  const FieldIcon = field.icon;
-                  const isActive = effectiveRegTab === field.id;
-                  return (
-                    <button
-                      key={field.id}
-                      type="button"
-                      className={`registration-field-pill ${isActive ? "active" : ""}`}
-                      onClick={() => setActiveTab(field.id)}
-                    >
-                      <FieldIcon size={15} />
-                      <span>{field.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+              {/* Registration Fields Horizontal Sub-Navigation */}
+              {isRegField && (
+                <div className="registration-fields-subnav">
+                  {REGISTRATION_FIELD_ITEMS.map((field) => {
+                    const FieldIcon = field.icon;
+                    const isActive = effectiveRegTab === field.id;
+                    return (
+                      <button
+                        key={field.id}
+                        type="button"
+                        className={`registration-field-pill ${isActive ? "active" : ""}`}
+                        onClick={() => setActiveTab(field.id)}
+                      >
+                        <FieldIcon size={15} />
+                        <span>{field.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="admin-content-body">
             {activeTab === "dashboard" && <Dashboard />}
@@ -94,6 +98,8 @@ const Admin = () => {
             {activeTab === "businesses" && <BusinessManagement />}
             {activeTab === "post-approvals" && <PostApproval />}
             {activeTab === "shared-posts" && <SharedPostManagement />}
+            {activeTab === "share-prompts" && <SharePrompts onOpenAnalytics={() => setActiveTab("query-analytics")} />}
+            {activeTab === "query-analytics" && <QueryAnalytics />}
             {activeTab === "cards" && <CardManagement />}
             {activeTab === "broadcast" && <BroadcastNotification />}
             {activeTab === "inquiries" && <InquiryManagement />}
