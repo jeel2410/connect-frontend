@@ -4,6 +4,7 @@ import {
   Settings, TrendingUp, ChevronRight, Users, Building2, Check, Plus, Award, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { getCookie, getUserProfile } from '../../utils/auth';
+import { stripMarkdownText } from '../../utils/formatPostText';
 
 const isObjectIdStr = (str) => typeof str === 'string' && /^[0-9a-fA-F]{24}$/.test(str.trim());
 const cleanStr = (val, fallback = '') => (!val || typeof val !== 'string' || isObjectIdStr(val)) ? fallback : val.trim();
@@ -384,7 +385,7 @@ const ShareSidebar = ({
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {dynamicTrendingQuestions.map((item, idx) => {
-                      const rawSidebarText = (item.title || item.content || '').trim();
+                      const rawSidebarText = stripMarkdownText(item.title || item.content || '');
                       const title = rawSidebarText.split('\n')[0].trim() || 'Untitled Question';
                       const answersCount = item.commentsCount || (item.comments ? item.comments.length : 0);
                       const viewsCount = item.views || item.viewsCount || 0;
@@ -786,7 +787,7 @@ const ShareSidebar = ({
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {dynamicRelatedQuestions.map((item, idx) => {
-                      const rawSidebarText = (item.title || item.content || '').trim();
+                      const rawSidebarText = stripMarkdownText(item.title || item.content || '');
                       const title = rawSidebarText.split('\n')[0].trim() || 'Untitled Question';
                       const answersCount = item.commentsCount || (item.comments ? item.comments.length : 0);
                       const viewsCount = item.views || item.viewsCount || 0;

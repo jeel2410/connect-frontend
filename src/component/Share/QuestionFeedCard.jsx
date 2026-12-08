@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sparkles, ThumbsUp, MessageSquare, Eye, Edit3 } from 'lucide-react';
+import { renderFormattedPostText, stripMarkdownText } from '../../utils/formatPostText';
 
 const isObjectIdStr = (str) => typeof str === 'string' && /^[0-9a-fA-F]{24}$/.test(str.trim());
 const cleanStr = (val, fallback = '') => (!val || typeof val !== 'string' || isObjectIdStr(val)) ? fallback : val.trim();
@@ -184,7 +185,7 @@ const QuestionFeedCard = ({
           wordBreak: 'break-word',
           overflowWrap: 'break-word'
         }}>
-          {displayQuestion}
+          {stripMarkdownText(displayQuestion)}
         </h4>
       )}
 
@@ -200,7 +201,7 @@ const QuestionFeedCard = ({
           wordBreak: 'break-word',
           overflowWrap: 'break-word'
         }}>
-          {rawContent}
+          {renderFormattedPostText(rawContent)}
         </div>
       )}
       {!displayQuestion && !showPostContent && (
