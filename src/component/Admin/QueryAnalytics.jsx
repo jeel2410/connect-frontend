@@ -64,7 +64,7 @@ const QueryAnalytics = () => {
 
   const [loading, setLoading] = useState(true);
   const [analytics, setAnalytics] = useState({
-    threshold: 100,
+    threshold: 500,
     appliedRange: { range: "month", from: "", to: "" },
     summary: {
       totalPrompts: 0,
@@ -221,7 +221,7 @@ const QueryAnalytics = () => {
           }}
         >
           <Settings size={15} color="#475569" />
-          <span>City Eligibility (&gt;{threshold || 100}) &amp; Sender</span>
+          <span>City Eligibility (&gt;{threshold || 500}) &amp; Sender</span>
         </button>
       </div>
 
@@ -798,7 +798,7 @@ const QueryAnalytics = () => {
         </div>
       </div>
 
-      {/* City Eligibility (>100 users) & Sender Controls Drawer/Modal */}
+      {/* City Eligibility (>500 users) & Sender Controls Drawer/Modal */}
       {showCityModal && (
         <div
           style={{
@@ -832,10 +832,10 @@ const QueryAnalytics = () => {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: "18px", fontWeight: "700", color: "#09122E" }}>
-                  Category × City Eligibility (&gt;{threshold || 100} Users) &amp; Sender
+                  City Eligibility (&gt;{threshold || 500} Users) &amp; Sender
                 </h3>
                 <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#64748B" }}>
-                  Prompts publish automatically from the configured user only for cities exceeding {threshold || 100} matching users.
+                  Interest prompts publish for any city with &gt;{threshold || 500} total users; Industry prompts check &gt;{threshold || 500} matching industry users in the city.
                 </p>
               </div>
               <button

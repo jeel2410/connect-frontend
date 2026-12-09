@@ -116,7 +116,7 @@ const SharePrompts = ({ onOpenAnalytics }) => {
   const [settings, setSettings] = useState({
     isEnabled: true,
     senderMobile: "9840396886",
-    minCityUsers: 100,
+    minCityUsers: 500,
     metroOnly: false,
   });
   const [senderInfo, setSenderInfo] = useState(null);
@@ -254,7 +254,7 @@ const SharePrompts = ({ onOpenAnalytics }) => {
       if ((res.data?.shared || 0) > 0) {
         toast.success(res.message || "Daily prompts published");
       } else {
-        toast.info(res.message || "No eligible Category × City combos (> 100 users) left today");
+        toast.info(res.message || "No eligible cities (> 500 users) left today");
       }
       await fetchPrompts();
     } catch (err) {
@@ -269,9 +269,9 @@ const SharePrompts = ({ onOpenAnalytics }) => {
       setSharingPromptId(prompt._id);
       const res = await shareSinglePromptNow(prompt._id);
       if ((res.data?.shared || 0) > 0) {
-        toast.success(res.message || "Prompt published to eligible cities (> 100 users)");
+        toast.success(res.message || "Prompt published to eligible cities (> 500 users)");
       } else {
-        toast.warning(res.message || "Skipped: no city exceeds 100 users for this category");
+        toast.warning(res.message || "Skipped: no city exceeds 500 users");
       }
       await fetchPrompts();
     } catch (err) {
@@ -763,7 +763,7 @@ const SharePrompts = ({ onOpenAnalytics }) => {
                     <strong>Industry</strong> → Searches and lists actual job opportunities (for the selected industry).
                   </li>
                   <li>
-                    Publishes only to City combinations with <strong>&gt; 100 users</strong>, from mobile <strong>{settings.senderMobile}</strong>.
+                    Publishes Interest prompts for any city with <strong>&gt; {settings.minCityUsers || 500} total users</strong> (and Industry prompts for &gt; {settings.minCityUsers || 500} matching city users), from mobile <strong>{settings.senderMobile}</strong>.
                   </li>
                 </ul>
               </div>
@@ -912,7 +912,7 @@ const SharePrompts = ({ onOpenAnalytics }) => {
 
                   {formData.scheduleType === "daily" && (
                     <div style={{ fontSize: "13px", color: "#475569" }}>
-                      Executes <strong>every day</strong> at the selected IST time for eligible cities (&gt; 100 users).
+                      Executes <strong>every day</strong> at the selected IST time for eligible cities (&gt; {settings.minCityUsers || 500} users).
                     </div>
                   )}
                 </div>
@@ -1495,7 +1495,7 @@ const SharePrompts = ({ onOpenAnalytics }) => {
                                 type="button"
                                 onClick={() => handleShareSingleNow(prompt)}
                                 disabled={sharingPromptId === prompt._id}
-                                title="Publish prompt now (for cities with > 100 users)"
+                                title={`Publish prompt now (for cities with > ${settings.minCityUsers || 500} users)`}
                                 style={{ background: "none", border: "none", padding: "3px", cursor: "pointer", color: "#334155" }}
                               >
                                 {sharingPromptId === prompt._id ? <Loader2 size={15} className="animate-spin" /> : <Copy size={15} />}
