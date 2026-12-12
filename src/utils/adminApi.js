@@ -2967,6 +2967,76 @@ export const runDailySharePromptsNow = async () => {
   return data;
 };
 
+export const getMailerAnalytics = async ({ type = "ALL", range = "7d" } = {}) => {
+  const params = new URLSearchParams({ type, range });
+  const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/analytics?${params.toString()}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to fetch mailer analytics");
+  return data;
+};
+
+export const pauseScheduledMailers = async (type = "ALL") => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/pause`, {
+    method: "POST",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ type }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to pause mailers");
+  return data;
+};
+
+export const resumeScheduledMailers = async (type = "ALL") => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/resume`, {
+    method: "POST",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ type }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to resume mailers");
+  return data;
+};
+
+export const clearScheduledMailerQueue = async (type = "ALL") => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/clear-queue`, {
+    method: "POST",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ type }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to clear mail queue");
+  return data;
+};
+
+export const downloadScheduledMailerLogs = async ({ type = "ALL", range = "7d", passcode } = {}) => {
+  const params = new URLSearchParams({ type, range, passcode });
+  const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/export-logs?${params.toString()}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to download mailer logs");
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/);
+  const filename = match ? match[1] : `mailer-logs-${type.toLowerCase()}-${range}.csv`;
+
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
+  return { success: true, filename };
+};
+
 
 
 

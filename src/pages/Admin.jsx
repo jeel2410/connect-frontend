@@ -21,6 +21,7 @@ import SportManagement from "../component/Admin/SportManagement";
 import PositionManagement from "../component/Admin/PositionManagement";
 import SharedPostManagement from "../component/Admin/SharedPostManagement";
 import ScheduledMailers from "../component/Admin/ScheduledMailers";
+import MailerAnalytics from "../component/Admin/MailerAnalytics";
 import SharePrompts from "../component/Admin/SharePrompts";
 import QueryAnalytics from "../component/Admin/QueryAnalytics";
 import "../styles/admin.css";
@@ -38,7 +39,7 @@ const Admin = () => {
       <div className="admin-layout">
         <AdminSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className="admin-main-content">
-          {activeTab !== "share-prompts" && activeTab !== "query-analytics" && (
+          {activeTab !== "share-prompts" && activeTab !== "query-analytics" && activeTab !== "mailer-analytics" && (
             <div className="admin-content-header">
               <h1 className="admin-title">
                 {activeTab === "dashboard" && "Dashboard"}
@@ -105,7 +106,8 @@ const Admin = () => {
             {activeTab === "inquiries" && <InquiryManagement />}
             {activeTab === "auth-banners" && <AuthBannerManagement />}
             {activeTab === "traffic-sources" && <TrafficSourceStats />}
-            {activeTab === "scheduled-mailers" && <ScheduledMailers />}
+            {activeTab === "scheduled-mailers" && <ScheduledMailers onOpenAnalytics={() => setActiveTab("mailer-analytics")} />}
+            {activeTab === "mailer-analytics" && <MailerAnalytics onBack={() => setActiveTab("scheduled-mailers")} />}
 
             {/* Registration Fields Grouped Components */}
             {(effectiveRegTab === "business-categories") && <BusinessCategoryManagement />}

@@ -138,10 +138,11 @@ const AdminSidebar = ({ activeTab, setActiveTab }) => {
 
         {bottomMenuItems.map((item) => {
           const Icon = item.icon;
+          const isSelected = activeTab === item.id || (item.id === "scheduled-mailers" && activeTab === "mailer-analytics");
           return (
             <button
               key={item.id}
-              className={`admin-sidebar-item ${activeTab === item.id ? "active" : ""}`}
+              className={`admin-sidebar-item ${isSelected ? "active" : ""}`}
               onClick={() => setActiveTab(item.id)}
             >
               <Icon size={20} />

@@ -12,7 +12,9 @@ import {
   Calendar,
   MessageSquare,
   Zap,
-  CheckCheck
+  CheckCheck,
+  BarChart3,
+  Gauge
 } from "lucide-react";
 import {
   getScheduledMailerStats,
@@ -43,7 +45,7 @@ const getDefaultTestEmail = () => {
   }
 };
 
-const ScheduledMailers = () => {
+const ScheduledMailers = ({ onOpenAnalytics }) => {
   const [totalVerifiedEmails, setTotalVerifiedEmails] = useState(0);
   const [stats, setStats] = useState({
     INCOMPLETE_PROFILE: { pending: 0, sent: 0, failed: 0, uniqueOpens: 0 },
@@ -79,6 +81,9 @@ const ScheduledMailers = () => {
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingType, setSavingType] = useState("");
   const [saveFeedback, setSaveFeedback] = useState({ type: "", message: "", cardType: "" });
+  const [emailsPerMinuteInput, setEmailsPerMinuteInput] = useState(200);
+  const [savingSpeed, setSavingSpeed] = useState(false);
+  const [speedFeedback, setSpeedFeedback] = useState({ type: "", message: "" });
 
   const fetchSettings = async () => {
     try {
@@ -86,6 +91,7 @@ const ScheduledMailers = () => {
       const response = await getScheduledMailerSettings();
       if (response.success && response.data?.settings) {
         setSettings(response.data.settings);
+        setEmailsPerMinuteInput(response.data.settings.emailsPerMinute || 200);
         setScheduleInputs({
           INCOMPLETE_PROFILE: {
             daysOfWeek: response.data.settings.INCOMPLETE_PROFILE?.daysOfWeek || [0],
@@ -128,6 +134,35 @@ const ScheduledMailers = () => {
     }
   };
 
+  const handleSaveSpeed = async (e) => {
+    if (e) e.preventDefault();
+    const parsed = parseInt(emailsPerMinuteInput, 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 5000) {
+      setSpeedFeedback({ type: "error", message: "Please enter a valid speed between 1 and 5,000 emails/min." });
+      return;
+    }
+    try {
+      setSavingSpeed(true);
+      setSpeedFeedback({ type: "", message: "" });
+      const response = await updateScheduledMailerSettings({
+        ...settings,
+        emailsPerMinute: parsed,
+      });
+      if (response.success && response.data?.settings) {
+        setSettings(response.data.settings);
+        setEmailsPerMinuteInput(response.data.settings.emailsPerMinute || parsed);
+        setSpeedFeedback({ type: "success", message: `Sending speed saved: ${response.data.settings.emailsPerMinute || parsed} emails/minute.` });
+        setTimeout(() => setSpeedFeedback({ type: "", message: "" }), 3500);
+      } else {
+        setSpeedFeedback({ type: "error", message: response.message || "Failed to update sending speed" });
+      }
+    } catch (err) {
+      setSpeedFeedback({ type: "error", message: err.message || "Failed to update sending speed" });
+    } finally {
+      setSavingSpeed(false);
+    }
+  };
+
   const handleSaveSettings = async (type) => {
     try {
       setSavingType(type);
@@ -137,6 +172,7 @@ const ScheduledMailers = () => {
         ...settings,
         [type]: {
           ...settings[type],
+          isEnabled: settings[type]?.isEnabled ?? true,
           daysOfWeek: currentSched.daysOfWeek || [0],
           sendTime: currentSched.sendTime || "09:00",
           specificDate: currentSched.specificDate || null,
@@ -147,6 +183,7 @@ const ScheduledMailers = () => {
       const response = await updateScheduledMailerSettings(updatedSettings);
       if (response.success && response.data?.settings) {
         setSettings(response.data.settings);
+        setEmailsPerMinuteInput(response.data.settings.emailsPerMinute || 200);
         setSaveFeedback({ type: "success", message: "Saved successfully!", cardType: type });
         setTimeout(() => {
           setSaveFeedback({ type: "", message: "", cardType: "" });
@@ -474,6 +511,26 @@ const ScheduledMailers = () => {
         </div>
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
           <button
+            type="button"
+            onClick={() => onOpenAnalytics && onOpenAnalytics()}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "10px 18px",
+              backgroundColor: "#EFF6FF",
+              color: "#1D4ED8",
+              border: "1px solid #BFDBFE",
+              borderRadius: "10px",
+              fontWeight: "600",
+              fontSize: "14px",
+              cursor: "pointer"
+            }}
+          >
+            <BarChart3 size={16} />
+            Mailer Analytics
+          </button>
+          <button
             onClick={handleProcessQueueNow}
             disabled={runningCron}
             style={{
@@ -496,6 +553,124 @@ const ScheduledMailers = () => {
           </button>
         </div>
       </div>
+
+      {/* Sending Speed Control Bar */}
+      <form
+        onSubmit={handleSaveSpeed}
+        style={{
+          background: "#FFFFFF",
+          padding: "14px 20px",
+          borderRadius: "14px",
+          border: "1px solid #E4E6EB",
+          marginBottom: "20px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{
+            width: "36px",
+            height: "36px",
+            borderRadius: "10px",
+            background: "#FFF7ED",
+            color: "#EA650A",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}>
+            <Gauge size={18} />
+          </div>
+          <div>
+            <div style={{ fontSize: "14px", fontWeight: "700", color: "#081332" }}>
+              Queue Sending Speed
+            </div>
+            <div style={{ fontSize: "12px", color: "#64748B" }}>
+              Maximum pending emails sent per minute by the background queue (1 – 5,000). Currently set to <strong>{settings.emailsPerMinute || 200} emails/min</strong>.
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {[50, 100, 200, 500].map((preset) => {
+            const active = Number(emailsPerMinuteInput) === preset;
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setEmailsPerMinuteInput(preset)}
+                style={{
+                  padding: "6px 10px",
+                  borderRadius: "8px",
+                  border: `1px solid ${active ? "#EA650A" : "#E2E8F0"}`,
+                  background: active ? "#FFF7ED" : "#F8FAFC",
+                  color: active ? "#EA650A" : "#475569",
+                  fontSize: "12px",
+                  fontWeight: "600",
+                  cursor: "pointer",
+                }}
+              >
+                {preset}/min
+              </button>
+            );
+          })}
+          <input
+            type="number"
+            min={1}
+            max={5000}
+            value={emailsPerMinuteInput}
+            onChange={(e) => setEmailsPerMinuteInput(e.target.value)}
+            style={{
+              width: "88px",
+              height: "36px",
+              padding: "0 10px",
+              borderRadius: "8px",
+              border: "1px solid #CBD5E1",
+              fontSize: "13px",
+              fontWeight: "700",
+              color: "#09122E",
+              textAlign: "center",
+            }}
+          />
+          <span style={{ fontSize: "12px", color: "#64748B", fontWeight: "600" }}>emails/min</span>
+          <button
+            type="submit"
+            disabled={savingSpeed}
+            style={{
+              height: "36px",
+              padding: "0 16px",
+              borderRadius: "8px",
+              border: "none",
+              background: "#EA650A",
+              color: "#FFFFFF",
+              fontSize: "13px",
+              fontWeight: "600",
+              cursor: savingSpeed ? "not-allowed" : "pointer",
+              opacity: savingSpeed ? 0.7 : 1,
+            }}
+          >
+            {savingSpeed ? "Saving..." : "Save Speed"}
+          </button>
+        </div>
+
+        {speedFeedback.message && (
+          <div style={{
+            width: "100%",
+            padding: "8px 12px",
+            borderRadius: "8px",
+            fontSize: "12px",
+            fontWeight: "600",
+            background: speedFeedback.type === "success" ? "#ECFDF5" : "#FEF2F2",
+            color: speedFeedback.type === "success" ? "#065F46" : "#991B1B",
+            border: `1px solid ${speedFeedback.type === "success" ? "#A7F3D0" : "#FCA5A5"}`,
+          }}>
+            {speedFeedback.message}
+          </div>
+        )}
+      </form>
 
       {cronFeedback.message && (
         <div style={{
@@ -1015,7 +1190,6 @@ const ScheduledMailers = () => {
             }}
           >
             <option value="">All Types</option>
-            <option value="INCOMPLETE_PROFILE">Incomplete Profile</option>
             <option value="CITY_INDUSTRY_SNAPSHOT">Network Snapshot</option>
             <option value="OFFER_OF_THE_DAY">Offer of the Day</option>
             <option value="ASK_SHARE">Ask & Share</option>
