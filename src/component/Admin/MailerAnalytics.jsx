@@ -17,6 +17,7 @@ import {
   AlertCircle,
   X,
   CheckCircle2,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
@@ -55,6 +56,7 @@ const MailerAnalytics = ({ onBack }) => {
   const [mailerType, setMailerType] = useState("CITY_INDUSTRY_SNAPSHOT");
   const [dateRange, setDateRange] = useState("7d");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
@@ -104,6 +106,15 @@ const MailerAnalytics = ({ onBack }) => {
   useEffect(() => {
     fetchAnalytics(mailerType, dateRange);
   }, [fetchAnalytics, mailerType, dateRange]);
+
+  const handleRefresh = async () => {
+    try {
+      setRefreshing(true);
+      await fetchAnalytics(mailerType, dateRange);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handlePause = async () => {
     try {
@@ -392,6 +403,31 @@ const MailerAnalytics = ({ onBack }) => {
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+          <button
+            type="button"
+            disabled={loading || refreshing || actionBusy}
+            onClick={handleRefresh}
+            title="Refresh analytics report"
+            style={{
+              height: "38px",
+              padding: "0 14px",
+              borderRadius: "8px",
+              border: "1px solid #CBD5E1",
+              background: "#FFFFFF",
+              color: "#0F172A",
+              fontSize: "13px",
+              fontWeight: "600",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              cursor: loading || refreshing || actionBusy ? "not-allowed" : "pointer",
+              opacity: loading || refreshing || actionBusy ? 0.7 : 1,
+            }}
+          >
+            <RefreshCw size={14} style={refreshing || loading ? { animation: "spin 1s linear infinite" } : undefined} />
+            <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+          </button>
+
           <button
             type="button"
             disabled={actionBusy || !isPaused}
