@@ -239,6 +239,8 @@ const PostApproval = () => {
             const authorImage = author.isBusinessProfile 
               ? (resolveImageUrl(author.businessLogo) || "/default-avatar.png") 
               : (resolveImageUrl(author.profileImage) || "/default-avatar.png");
+            const cityName = post.authorCity?.name || author?.city?.name || "";
+            const subjectText = (post.question || post.title || "").trim();
             
             return (
               <div key={post._id} className="pending-post-card" style={{ background: "#ffffff", border: "1px solid #E8EDF3", borderRadius: "12px", padding: "24px", display: "flex", flexDirection: "column", gap: "20px", boxShadow: "0 2px 8px rgba(0,0,0,0.02)" }}>
@@ -252,7 +254,20 @@ const PostApproval = () => {
                       onError={(e) => { e.target.src = "/default-avatar.png"; }}
                     />
                     <div>
-                      <h4 style={{ fontSize: "15px", fontWeight: "700", color: "#09122E", margin: "0" }}>{authorName || "Unnamed User"}</h4>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <h4 style={{ fontSize: "15px", fontWeight: "700", color: "#09122E", margin: "0" }}>{authorName || "Unnamed User"}</h4>
+                        {cityName && (
+                          <span style={{
+                            display: "inline-flex", alignItems: "center", gap: "4px",
+                            fontSize: "11px", fontWeight: "600",
+                            background: "#FFF7ED", color: "#C2410C",
+                            border: "1px solid #FED7AA",
+                            padding: "2px 8px", borderRadius: "20px"
+                          }}>
+                            <MapPin size={11} /> {cityName}
+                          </span>
+                        )}
+                      </div>
                       <p style={{ fontSize: "12px", color: "#777E90", margin: "2px 0 0 0" }}>
                         Shared on {new Date(post.createdAt).toLocaleDateString()} at {new Date(post.createdAt).toLocaleTimeString()}
                       </p>
@@ -279,15 +294,28 @@ const PostApproval = () => {
                   </div>
                 </div>
 
-                {/* Question & Content */}
+                {/* Subject & Content */}
                 <div style={{ borderLeft: "4px solid #EA650A", paddingLeft: "16px", margin: "0" }}>
-                  {(post.question || post.title) && (
-                    <h5 style={{ fontSize: "16px", fontWeight: "700", color: "#09122E", margin: "0 0 6px 0", lineHeight: "1.4" }}>
-                      {post.question || post.title}
-                    </h5>
+                  {subjectText && (
+                    <div style={{ marginBottom: post.content && post.content !== subjectText ? "8px" : 0 }}>
+                      <span style={{
+                        display: "inline-block",
+                        fontSize: "11px",
+                        fontWeight: "700",
+                        textTransform: "uppercase",
+                        letterSpacing: "0.4px",
+                        color: "#EA650A",
+                        marginBottom: "2px"
+                      }}>
+                        Subject
+                      </span>
+                      <h5 style={{ fontSize: "16px", fontWeight: "700", color: "#09122E", margin: "0", lineHeight: "1.4" }}>
+                        {subjectText}
+                      </h5>
+                    </div>
                   )}
-                  {post.content && post.content !== (post.question || post.title) && (
-                    <div style={{ fontSize: "14px", color: (post.question || post.title) ? "#545A69" : "#353945", whiteSpace: "pre-line", wordBreak: "break-word", overflowWrap: "break-word" }}>
+                  {post.content && post.content !== subjectText && (
+                    <div style={{ fontSize: "14px", color: subjectText ? "#545A69" : "#353945", whiteSpace: "pre-line", wordBreak: "break-word", overflowWrap: "break-word" }}>
                       {post.content}
                     </div>
                   )}

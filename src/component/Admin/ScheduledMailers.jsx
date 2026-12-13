@@ -315,7 +315,10 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
     try {
       setSendingTestMail(true);
       setTestMailFeedback({ type: "", message: "" });
-      const response = await sendTestScheduledMailer(testMailType, testEmail);
+      const response = await sendTestScheduledMailer(testMailType, testEmail, {
+        subject: subjectInputs[testMailType],
+        body: bodyInputs[testMailType],
+      });
       if (response.success) {
         setTestMailFeedback({ type: "success", message: "Test mail sent successfully to " + testEmail });
         setTimeout(() => {
@@ -822,7 +825,7 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
                 style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #E4E6EB", fontSize: "12px", fontFamily: "monospace", minHeight: "100px", resize: "vertical" }}
                 placeholder="Enter HTML email body..."
               />
-              <span style={{ fontSize: "10px", color: "#777E90" }}>Supported Placeholders: <strong>{"{name}"}</strong>, <strong>{"{matches}"}</strong></span>
+              <span style={{ fontSize: "10px", color: "#777E90" }}>Supported Placeholders: <strong>{"{name}"}</strong>, <strong>{"{matches}"}</strong>, <strong>{"{industry}"}</strong>, <strong>{"{city}"}</strong></span>
             </div>
             <button 
               onClick={() => handleSaveSettings("CITY_INDUSTRY_SNAPSHOT")}

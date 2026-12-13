@@ -524,7 +524,9 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
   }, [isOpen, statId, downloadScope, stageCounts]);
 
   const currentCounts = stageCounts[downloadScope] || stageCounts.all || null;
+  const otpCountStr = currentCounts && currentCounts.otp !== undefined ? ` (${currentCounts.otp.toLocaleString()})` : "";
   const emailCountStr = currentCounts && currentCounts.email !== undefined ? ` (${currentCounts.email.toLocaleString()})` : "";
+  const emailVerifiedCountStr = currentCounts && currentCounts.emailVerified !== undefined ? ` (${currentCounts.emailVerified.toLocaleString()})` : "";
   const basicCountStr = currentCounts && currentCounts.basic !== undefined ? ` (${currentCounts.basic.toLocaleString()})` : "";
   const fullCountStr = currentCounts && currentCounts.full !== undefined ? ` (${currentCounts.full.toLocaleString()})` : "";
 
@@ -640,13 +642,13 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                     return (
                       <>
                         <div className="trend-summary-card">
-                          <span className="summary-label">7-Day OTP Done</span>
+                          <span className="summary-label">Step 1: OTP Done (7-Day)</span>
                           <span className="summary-val" style={{ color: currentTheme.main }}>
                             {totalOtpDone.toLocaleString()}
                           </span>
                         </div>
                         <div className="trend-summary-card">
-                          <span className="summary-label">7-Day EMAIL Verified</span>
+                          <span className="summary-label">Step 2: Email Verified (7-Day)</span>
                           <span className="summary-val" style={{ color: "#2563EB" }}>
                             {totalEmailVerified.toLocaleString()}{" "}
                             <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
@@ -655,7 +657,7 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                           </span>
                         </div>
                         <div className="trend-summary-card">
-                          <span className="summary-label">7-Day BASIC PROFILE</span>
+                          <span className="summary-label">Step 3: Basic Profile Done (7-Day)</span>
                           <span className="summary-val" style={{ color: "#D97706" }}>
                             {totalBasicProfile.toLocaleString()}{" "}
                             <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
@@ -664,7 +666,7 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                           </span>
                         </div>
                         <div className="trend-summary-card">
-                          <span className="summary-label">7-Day FULL PROFILE</span>
+                          <span className="summary-label">Step 4: Complete Profile Done (7-Day)</span>
                           <span className="summary-val" style={{ color: "#059669" }}>
                             {totalFullProfile.toLocaleString()}{" "}
                             <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
@@ -774,11 +776,34 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                     </div>
                   )}
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
                     <button
                       type="button"
                       disabled={downloading}
-                      onClick={() => handleRequestDownload('email', `Incomplete Email Sign-in (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                      onClick={() => handleRequestDownload('otp', `Step 1: OTP Done (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                        background: "#F1F5F9",
+                        border: "1px solid #CBD5E1",
+                        borderRadius: 10,
+                        padding: "10px 14px",
+                        color: "#334155",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        cursor: downloading ? "not-allowed" : "pointer"
+                      }}
+                    >
+                      <Download size={14} />
+                      Step 1: OTP Done{otpCountStr}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={downloading}
+                      onClick={() => handleRequestDownload('email', `Step 2: Incomplete Email Verified (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -795,13 +820,13 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                       }}
                     >
                       <Download size={14} />
-                      Stage 1: Incomplete Email Sign-in{emailCountStr}
+                      Step 2: Email Verified (Incomplete){emailCountStr}
                     </button>
 
                     <button
                       type="button"
                       disabled={downloading}
-                      onClick={() => handleRequestDownload('basic', `Incomplete Basic Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                      onClick={() => handleRequestDownload('basic', `Step 3: Incomplete Basic Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -818,13 +843,13 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                       }}
                     >
                       <Download size={14} />
-                      Stage 2: Incomplete Basic Profile{basicCountStr}
+                      Step 3: Basic Profile Done (Incomplete){basicCountStr}
                     </button>
 
                     <button
                       type="button"
                       disabled={downloading}
-                      onClick={() => handleRequestDownload('full', `Incomplete Full Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                      onClick={() => handleRequestDownload('full', `Step 4: Incomplete Full Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -841,7 +866,50 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                       }}
                     >
                       <Download size={14} />
-                      Stage 3: Incomplete Full Profile{fullCountStr}
+                      Step 4: Complete Profile Done (Incomplete){fullCountStr}
+                    </button>
+                  </div>
+
+                  <div style={{
+                    marginTop: 10,
+                    padding: "10px 14px",
+                    background: "#FFFFFF",
+                    border: "1px solid #DBEAFE",
+                    borderRadius: 10,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 10
+                  }}>
+                    <div style={{ fontSize: 12, color: "#1E3A8A" }}>
+                      <strong>Just Done Email Verification (Pending Step 3: Basic Profile):</strong>{" "}
+                      <span style={{ fontWeight: 700, color: "#1D4ED8" }}>
+                        {currentCounts && currentCounts.emailVerified !== undefined ? currentCounts.emailVerified.toLocaleString() : "—"}
+                      </span>
+                      <span style={{ color: "#64748B", marginLeft: 8 }}>
+                        (Same count as Broadcast &gt;&gt; Incomplete Profile &gt;&gt; Just Done Email Verification)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={downloading}
+                      onClick={() => handleRequestDownload('email_verified', `Just Done Email Verification (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        background: "#DBEAFE",
+                        border: "1px solid #93C5FD",
+                        borderRadius: 8,
+                        padding: "5px 10px",
+                        color: "#1D4ED8",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: downloading ? "not-allowed" : "pointer"
+                      }}
+                    >
+                      <Download size={12} /> Download CSV{emailVerifiedCountStr}
                     </button>
                   </div>
                 </div>
@@ -869,14 +937,38 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                     ) : statId === "complete-profiles" ? (
                       <tr>
                         <th>Date</th>
-                        <th style={{ textAlign: "right" }}>OTP Done</th>
                         <th style={{ textAlign: "right" }}>
                           <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-                            <span>EMAIL Verified</span>
+                            <span>Step 1: OTP Done</span>
                             <button
                               type="button"
-                              onClick={() => handleRequestDownload('email', `Incomplete Email Sign-in (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
-                              title="Download mobile numbers of all users who haven't completed email signin"
+                              onClick={() => handleRequestDownload('otp', `Step 1: OTP Done (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                              title="Download mobile numbers of all users who completed OTP signup"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                border: "1px solid #CBD5E1",
+                                background: "#F1F5F9",
+                                color: "#334155",
+                                borderRadius: 6,
+                                padding: "2px 6px",
+                                fontSize: "11px",
+                                fontWeight: "600",
+                                cursor: "pointer"
+                              }}
+                            >
+                              <Download size={10} /> Download CSV{otpCountStr}
+                            </button>
+                          </div>
+                        </th>
+                        <th style={{ textAlign: "right" }}>
+                          <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
+                            <span>Step 2: Email Verified</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRequestDownload('email', `Step 2: Incomplete Email Verified (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                              title="Download mobile numbers of all users who haven't completed email verification"
                               style={{
                                 display: "inline-flex",
                                 alignItems: "center",
@@ -897,10 +989,10 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                         </th>
                         <th style={{ textAlign: "right" }}>
                           <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-                            <span>BASIC PROFILE</span>
+                            <span>Step 3: Basic Profile Done</span>
                             <button
                               type="button"
-                              onClick={() => handleRequestDownload('basic', `Incomplete Basic Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                              onClick={() => handleRequestDownload('basic', `Step 3: Incomplete Basic Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
                               title="Download mobile numbers of all users who haven't completed basic profile"
                               style={{
                                 display: "inline-flex",
@@ -922,10 +1014,10 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                         </th>
                         <th style={{ textAlign: "right" }}>
                           <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-                            <span>FULL PROFILE</span>
+                            <span>Step 4: Complete Profile Done</span>
                             <button
                               type="button"
-                              onClick={() => handleRequestDownload('full', `Incomplete Full Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                              onClick={() => handleRequestDownload('full', `Step 4: Incomplete Full Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
                               title="Download mobile numbers of all users who haven't completed full profile"
                               style={{
                                 display: "inline-flex",
@@ -987,7 +1079,27 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                         ) : statId === "complete-profiles" ? (
                           <>
                             <td className="trend-td-count" style={{ fontWeight: "600", textAlign: "right" }}>
-                              {(row.otpDone ?? row.newSignups ?? 0).toLocaleString()}
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5 }}>
+                                <span>{(row.otpDone ?? row.newSignups ?? 0).toLocaleString()}</span>
+                                {row.rawDate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRequestDownload('otp', `Step 1: OTP Done (${row.date})`, { date: row.rawDate })}
+                                    title={`Download OTP done mobiles for ${row.date}`}
+                                    style={{
+                                      border: "none",
+                                      background: "transparent",
+                                      color: "#64748B",
+                                      cursor: "pointer",
+                                      padding: 2,
+                                      display: "inline-flex",
+                                      alignItems: "center"
+                                    }}
+                                  >
+                                    <Download size={12} />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                             <td className="trend-td-count" style={{ color: "#2563EB", fontWeight: "600", textAlign: "right" }}>
                               <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5 }}>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Search, Trash2, EyeOff, Eye, ChevronLeft, ChevronRight,
-  FileText, Link, ImageIcon, UserCircle, Calendar
+  FileText, Link, ImageIcon, UserCircle, Calendar, MapPin
 } from "lucide-react";
 import { getPosts, togglePostVisibility, deletePost } from "../../utils/adminApi";
 import { toast } from "react-toastify";
@@ -87,7 +87,7 @@ const SharedPostManagement = () => {
             <Search size={20} className="search-icon" />
             <input
               type="text"
-              placeholder="Search by content..."
+              placeholder="Search by subject or content..."
               className="search-input"
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
@@ -112,6 +112,8 @@ const SharedPostManagement = () => {
             const isEnabled = post.isApproved === true;
             const hasLink = post.linkPreview?.url;
             const hasAttachments = post.attachments?.length > 0;
+            const cityName = post.authorCity?.name || author?.city?.name || "";
+            const subjectText = (post.question || post.title || "").trim();
 
             return (
               <div
@@ -149,6 +151,17 @@ const SharedPostManagement = () => {
                     <span style={{ fontSize: "14px", fontWeight: "700", color: "#09122E" }}>
                       {authorName || "Unknown User"}
                     </span>
+                    {cityName && (
+                      <span style={{
+                        display: "inline-flex", alignItems: "center", gap: "4px",
+                        fontSize: "11px", fontWeight: "600",
+                        background: "#FFF7ED", color: "#C2410C",
+                        border: "1px solid #FED7AA",
+                        padding: "2px 8px", borderRadius: "20px"
+                      }}>
+                        <MapPin size={11} /> {cityName}
+                      </span>
+                    )}
                     <span style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "12px", color: "#94A3B8" }}>
                       <Calendar size={12} />
                       {new Date(post.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
@@ -172,15 +185,31 @@ const SharedPostManagement = () => {
                     </span>
                   </div>
 
-                  {/* Post Content */}
-                  <p style={{
-                    fontSize: "14px", color: "#353945", margin: "0 0 10px 0",
-                    display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical",
-                    overflow: "hidden", lineHeight: "1.6",
-                    borderLeft: "3px solid #EA650A", paddingLeft: "12px"
-                  }}>
-                    {post.content}
-                  </p>
+                  {/* Subject & Post Content */}
+                  <div style={{ borderLeft: "3px solid #EA650A", paddingLeft: "12px", margin: "0 0 10px 0" }}>
+                    {subjectText && (
+                      <div style={{ marginBottom: post.content && post.content !== subjectText ? "6px" : 0 }}>
+                        <span style={{
+                          fontSize: "11px", fontWeight: "700", color: "#EA650A",
+                          textTransform: "uppercase", letterSpacing: "0.4px"
+                        }}>
+                          Subject:{" "}
+                        </span>
+                        <span style={{ fontSize: "14px", fontWeight: "700", color: "#09122E", lineHeight: "1.4" }}>
+                          {subjectText}
+                        </span>
+                      </div>
+                    )}
+                    {post.content && post.content !== subjectText && (
+                      <p style={{
+                        fontSize: "14px", color: "#353945", margin: 0,
+                        display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical",
+                        overflow: "hidden", lineHeight: "1.6",
+                      }}>
+                        {post.content}
+                      </p>
+                    )}
+                  </div>
 
                   {/* Link Preview */}
                   {hasLink && (

@@ -1921,10 +1921,11 @@ export const toggleAuthBanner = async (id) => {
 /**
  * Get count of users with incomplete profiles
  * @param {string} days - Duration ('7', '15', '30', '45', 'all')
+ * @param {string} stage - Stage ('email_verified', 'basic_profile', 'incomplete_profile')
  */
-export const getIncompleteProfileCount = async (days = 'all') => {
+export const getIncompleteProfileCount = async (days = 'all', stage = 'incomplete_profile') => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-incomplete-profile-count?days=${days}`, {
+    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-incomplete-profile-count?days=${encodeURIComponent(days)}&stage=${encodeURIComponent(stage)}`, {
       method: 'GET',
       headers: getAuthHeaders(),
     });
@@ -2471,15 +2472,18 @@ export const updateBusinessCategory = async (id, categoryData) => {
   }
 };
 
-export const sendTestScheduledMailer = async (type, email) => {
+export const sendTestScheduledMailer = async (type, email, { subject, body } = {}) => {
   try {
+    const payload = { type, email };
+    if (subject !== undefined) payload.subject = subject;
+    if (body !== undefined) payload.body = body;
     const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/test`, {
       method: "POST",
       headers: {
         ...getAuthHeaders(),
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ type, email }),
+      body: JSON.stringify(payload),
     });
     if (!response.ok) {
       const errorData = await response.json();

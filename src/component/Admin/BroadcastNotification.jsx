@@ -725,7 +725,8 @@ function OfferEmailSection() {
 // NOTE: No message input field is required on the frontend because the broadcast SMS
 // is sent directly via the pre-approved MyToday BulkSMS template on the backend.
 function IncompleteProfileSmsSection() {
-  const [formData, setFormData] = useState({ days: "all" });
+  const initialStage = INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
+  const [formData, setFormData] = useState({ stage: initialStage.value, days: "all" });
   const [userCount, setUserCount] = useState(0);
   const [loadingCount, setLoadingCount] = useState(false);
 
@@ -738,6 +739,8 @@ function IncompleteProfileSmsSection() {
   const [testPhone, setTestPhone] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
   const [testFeedback, setTestFeedback] = useState({ type: "", message: "" });
+
+  const activeStageMeta = INCOMPLETE_EMAIL_STAGE_OPTIONS.find(o => o.value === formData.stage) || INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
 
   const handleOpenTestModal = () => {
     setTestPhone(getDefaultTestPhone());
@@ -771,7 +774,7 @@ function IncompleteProfileSmsSection() {
     const fetchCount = async () => {
       try {
         setLoadingCount(true);
-        const response = await getIncompleteProfileCount(formData.days);
+        const response = await getIncompleteProfileCount(formData.days, formData.stage);
         if (response.success) {
           setUserCount(response.data.count);
         }
@@ -782,48 +785,7 @@ function IncompleteProfileSmsSection() {
       }
     };
     fetchCount();
-  }, [formData.days]);
-
-  const [downloadingCsv, setDownloadingCsv] = useState(false);
-  const [showCsvPasscodeModal, setShowCsvPasscodeModal] = useState(false);
-
-  const handleOpenCsvDownload = () => {
-    if (userCount === 0) return setError("No users match the selected criteria");
-    setShowCsvPasscodeModal(true);
-  };
-
-  const executeDownloadCsv = async () => {
-    try {
-      setDownloadingCsv(true);
-      setError(null);
-      const token = getCookie("authToken");
-      const headers = {
-        "Authorization": `Bearer ${token}`
-      };
-      
-      const response = await fetch(`${API_BASE_URL}/api/admin/notifications/incomplete-profiles/csv?days=${formData.days}`, {
-        headers
-      });
-      
-      if (!response.ok) {
-        throw new Error("Failed to download CSV");
-      }
-      
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `incomplete_profiles_${formData.days}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err.message || "Failed to download CSV");
-    } finally {
-      setDownloadingCsv(false);
-    }
-  };
+  }, [formData.days, formData.stage]);
 
   const [showPasscodeModal, setShowPasscodeModal] = useState(false);
 
@@ -839,7 +801,8 @@ function IncompleteProfileSmsSection() {
       setError(null);
       setSuccessMsg(null);
       const response = await sendIncompleteProfileSms({
-        days: formData.days
+        days: formData.days,
+        stage: formData.stage
       });
       if (response.success) {
         setSuccessMsg(`SMS broadcast initiated to ${response.data?.sent || userCount} users!`);
@@ -862,7 +825,7 @@ function IncompleteProfileSmsSection() {
         </div>
         <div>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#09122E", fontFamily: "Basier Square, sans-serif" }}>Incomplete Profile SMS</h3>
-          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>Send an SMS reminder to users who haven't completed their profile</p>
+          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>Send an SMS reminder to users by onboarding completion stage</p>
         </div>
       </div>
 
@@ -871,8 +834,29 @@ function IncompleteProfileSmsSection() {
       <StatusBanner error={error} success={successMsg} />
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: "flex", gap: 20, marginBottom: 20 }}>
-          <div className="form-groups" style={{ flex: 1, marginBottom: 0 }}>
+        <div style={{ display: "flex", gap: 20, marginBottom: 20, flexWrap: "wrap" }}>
+          <div className="form-groups" style={{ flex: 2, minWidth: 220, marginBottom: 0 }}>
+            <label>Target User Stage <span style={{ color: "#EC7523" }}>*</span></label>
+            <select
+              className="form-input"
+              value={formData.stage}
+              onChange={(e) => {
+                setFormData({ ...formData, stage: e.target.value });
+                setError(null);
+                setSuccessMsg(null);
+              }}
+              disabled={submitting}
+            >
+              {INCOMPLETE_EMAIL_STAGE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+            <p style={{ margin: "6px 0 0 0", fontSize: 12, color: "#64748B" }}>
+              {activeStageMeta.smsHint || activeStageMeta.hint}
+            </p>
+          </div>
+
+          <div className="form-groups" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
             <label>Active Users Window</label>
             <select
               className="form-input"
@@ -887,8 +871,8 @@ function IncompleteProfileSmsSection() {
               <option value="all">All Users (Any time)</option>
             </select>
           </div>
-          
-          <div style={{ flex: 1, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
+
+          <div style={{ flex: 1, minWidth: 160, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
             <div style={{ background: "#fff", width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
               <Users size={16} style={{ color: "#64748B" }} />
             </div>
@@ -908,7 +892,7 @@ function IncompleteProfileSmsSection() {
             <Send size={15} />
             {submitting ? "Sending SMS..." : "Send SMS Broadcast"}
           </button>
-          
+
           <button
             type="button"
             className="btn-secondary"
@@ -934,32 +918,6 @@ function IncompleteProfileSmsSection() {
             <MessageSquare size={15} />
             Test SMS
           </button>
-
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={handleOpenCsvDownload}
-            disabled={submitting || downloadingCsv || userCount === 0}
-            style={{ 
-              display: "flex", 
-              alignItems: "center", 
-              gap: 8, 
-              padding: "10px 18px", 
-              borderRadius: 8, 
-              border: "1px solid #E2E8F0", 
-              background: "#fff", 
-              color: "#334155", 
-              fontWeight: 600, 
-              fontSize: 14,
-              cursor: (submitting || downloadingCsv || userCount === 0) ? "not-allowed" : "pointer",
-              opacity: (userCount === 0 || downloadingCsv) ? 0.6 : 1,
-              transition: "all 0.2s"
-            }}
-            onMouseEnter={e => { if (userCount > 0 && !downloadingCsv) { e.currentTarget.style.background = "#F8FAFC"; e.currentTarget.style.borderColor = "#CBD5E1"; } }}
-            onMouseLeave={e => { e.currentTarget.style.background = "#fff"; e.currentTarget.style.borderColor = "#E2E8F0"; }}>
-            <Download size={15} />
-            {downloadingCsv ? "Downloading..." : "Download CSV"}
-          </button>
         </div>
       </form>
 
@@ -982,16 +940,8 @@ function IncompleteProfileSmsSection() {
         isOpen={showPasscodeModal}
         onClose={() => setShowPasscodeModal(false)}
         onConfirm={executeSend}
-        actionTitle="Incomplete Profile SMS Broadcast"
+        actionTitle={`Incomplete Profile SMS (${activeStageMeta.label})`}
         requiredPasscode="5533"
-      />
-
-      <PasscodeModal
-        isOpen={showCsvPasscodeModal}
-        onClose={() => setShowCsvPasscodeModal(false)}
-        onConfirm={executeDownloadCsv}
-        actionTitle="Download Incomplete Profiles CSV"
-        requiredPasscode="8282"
       />
     </div>
   );
@@ -1240,7 +1190,7 @@ const INCOMPLETE_EMAIL_STAGE_OPTIONS = [
   {
     value: "email_verified",
     label: "Just Done Email Verification",
-    hint: "Verified email users who haven't added their basic profile details yet",
+    hint: "Verified email users (Step 2) who haven't completed their basic profile (Step 3) yet — matches Admin Dashboard",
     defaultSubject: "Welcome! Complete Your Basic Profile on Connect India 🚀",
     defaultBody: `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">Your email is verified! 🎉</h2>
 <p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
@@ -1263,6 +1213,7 @@ const INCOMPLETE_EMAIL_STAGE_OPTIONS = [
     value: "basic_profile",
     label: "Just Done Basic Profile",
     hint: "Verified users who completed basic profile but haven't finished their full profile",
+    smsHint: "Users who completed basic profile (Step 3) but haven't finished their full profile (Step 4)",
     defaultSubject: "Great Start, {name}! Finish Your Connect India Profile ✨",
     defaultBody: `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">You're almost there, {name}! ✨</h2>
 <p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
@@ -1285,6 +1236,7 @@ const INCOMPLETE_EMAIL_STAGE_OPTIONS = [
     value: "incomplete_profile",
     label: "Incomplete Profile (All)",
     hint: "All verified users whose full profile is currently incomplete",
+    smsHint: "All users whose full profile (Step 4) is currently incomplete",
     defaultSubject: "Action Required: Complete your Connect India profile! 🚀",
     defaultBody: `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">Complete your profile, {name}! 🚀</h2>
 <p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
