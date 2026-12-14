@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Eye, Sparkles, Info, ThumbsUp, ThumbsDown, MessageSquare, Share2, ChevronDown, ChevronUp, Send, Edit3 } from 'lucide-react';
 import API_BASE_URL from '../../utils/config';
-import { getCookie } from '../../utils/auth';
+import { getCookie, saveLoginRedirect } from '../../utils/auth';
 import { toast } from 'react-toastify';
 import { renderFormattedPostText, stripMarkdownText } from '../../utils/formatPostText';
 
@@ -17,6 +17,7 @@ const QuestionDetailView = ({
   aiHelpful,
   setAiHelpful,
   currentUserId,
+  isGuest = false,
   resolveImageUrl,
   getAvatar,
   formatTimeAgo,
@@ -36,10 +37,9 @@ const QuestionDetailView = ({
 
   const redirectToLogin = (msg = 'Please log in to continue') => {
     toast.info(msg);
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('loginRedirect', location.pathname);
-    }
-    navigate('/login', { state: { from: location.pathname } });
+    const fullPath = `${location.pathname}${location.search}${location.hash}`;
+    const saved = saveLoginRedirect(fullPath);
+    navigate('/login', { state: { from: saved || fullPath } });
   };
 
   const handleShareQuestion = async () => {
@@ -407,10 +407,14 @@ const QuestionDetailView = ({
         </div>
         <span>•</span>
         <span>{formatTimeAgo(selectedQuestionDetail.createdAt)}</span>
-        <span>•</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <Eye size={14} color="#777E90" /> {viewsCount} views
-        </span>
+        {!isGuest && (
+          <>
+            <span>•</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Eye size={14} color="#777E90" /> {viewsCount} views
+            </span>
+          </>
+        )}
       </div>
 
       {/* Post Content - shown after the question */}

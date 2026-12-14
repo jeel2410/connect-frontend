@@ -13,6 +13,7 @@ const QuestionFeedCard = ({
   onEditPost,
   onLikePost,
   currentUserId,
+  isGuest = false,
   resolveImageUrl,
   getAvatar,
   formatTimeAgo
@@ -243,10 +244,12 @@ const QuestionFeedCard = ({
           <MessageSquare size={16} color="#777E90" />
           <span>{answersCount}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Eye size={16} color="#777E90" />
-          <span>{viewsCount}</span>
-        </div>
+        {!isGuest && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Eye size={16} color="#777E90" />
+            <span>{viewsCount}</span>
+          </div>
+        )}
       </div>
     </div>
   );

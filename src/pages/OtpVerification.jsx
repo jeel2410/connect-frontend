@@ -4,7 +4,7 @@ import * as Yup from "yup";
 import logo from "../../src/assets/image/connect_logo.png"
 import DynamicAuthImage from "../component/DynamicAuthImage";
 import { useNavigate, useLocation } from "react-router-dom";
-import { setCookie } from "../utils/auth";
+import { setCookie, peekLoginRedirect, consumeLoginRedirect } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
 import Header from "../component/Header";
 import Footer from "../component/Footer";
@@ -134,31 +134,32 @@ const OtpVerification = () => {
           localStorage.removeItem("trafficSource");
 
           // Handle redirect based on user status
+          const pendingRedirect = peekLoginRedirect(location.state?.from);
           if (shouldBeComplete) {
-            // Completed Basic Profile or full profile - redirect to dashboard/home!
+            // Completed Basic Profile or full profile - redirect to originally clicked URL or home
             setSuccess("Login successful! Redirecting...");
-            const returnUrl = location.state?.from || (typeof window !== 'undefined' ? sessionStorage.getItem('loginRedirect') : null) || "/";
-            if (typeof window !== 'undefined') {
-              sessionStorage.removeItem('loginRedirect');
-            }
+            const returnUrl = consumeLoginRedirect(location.state?.from, "/");
             setTimeout(() => {
-              navigate(returnUrl);
+              navigate(returnUrl, { replace: true });
             }, 1000);
           } else if (!isEmailVerified) {
-            // New user with incomplete profile and unverified email - redirect to standalone email verification
+            // New user with incomplete profile and unverified email - preserve redirect through email verification
             setSuccess("OTP verified successfully! Redirecting...");
             setTimeout(() => {
-              navigate("/email-verification", { state: { phoneNumber: storedPhoneNumber } });
+              navigate("/email-verification", {
+                state: { phoneNumber: storedPhoneNumber, from: pendingRedirect },
+              });
             }, 1000);
           } else {
-            // Email is already verified, but Basic Profile not yet completed - redirect to profile completion
+            // Email is already verified, but Basic Profile not yet completed - preserve redirect through profile completion
             setSuccess("OTP verified successfully! Redirecting...");
             setTimeout(() => {
-              navigate("/profile-complete", { 
-                state: { 
-                  phoneNumber: storedPhoneNumber, 
-                  isEmailVerified: true 
-                } 
+              navigate("/profile-complete", {
+                state: {
+                  phoneNumber: storedPhoneNumber,
+                  isEmailVerified: true,
+                  from: pendingRedirect,
+                },
               });
             }, 1000);
           }

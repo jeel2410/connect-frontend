@@ -4,7 +4,7 @@ import Header from '../component/Header';
 import Footer from '../component/Footer';
 import CreatePost from '../component/CreatePost';
 import API_BASE_URL from '../utils/config';
-import { getCookie, getUserProfile } from '../utils/auth';
+import { getCookie, getUserProfile, saveLoginRedirect } from '../utils/auth';
 import { getAvatar, resolveImageUrl } from '../utils/avatarHelper';
 import { ArrowLeft, Search, Plus } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -84,6 +84,7 @@ const Share = () => {
 
   const currentUser = getUserProfile();
   const currentUserId = currentUser?.originalid || currentUser?._id || currentUser?.id || currentUser?.userId || currentUser?.user?._id;
+  const isGuest = typeof document !== 'undefined' ? !getCookie('authToken') : true;
 
   const handlePostUpdated = (updatedPost) => {
     if (!updatedPost?._id) return;
@@ -116,10 +117,9 @@ const Share = () => {
 
   const redirectToLogin = (msg = 'Please log in to continue') => {
     toast.info(msg);
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('loginRedirect', location.pathname);
-    }
-    navigate('/login', { state: { from: location.pathname } });
+    const fullPath = `${location.pathname}${location.search}${location.hash}`;
+    const saved = saveLoginRedirect(fullPath);
+    navigate('/login', { state: { from: saved || fullPath } });
   };
 
   const handleConnectUser = async (targetUserId) => {
@@ -729,6 +729,7 @@ const Share = () => {
                             onEditPost={(p) => setEditingPost(p)}
                             onLikePost={handleLikePost}
                             currentUserId={currentUserId}
+                            isGuest={isGuest}
                             resolveImageUrl={resolveImageUrl}
                             getAvatar={getAvatar}
                             formatTimeAgo={formatTimeAgo}
@@ -751,6 +752,7 @@ const Share = () => {
                       aiHelpful={aiHelpful}
                       setAiHelpful={setAiHelpful}
                       currentUserId={currentUserId}
+                      isGuest={isGuest}
                       resolveImageUrl={resolveImageUrl}
                       getAvatar={getAvatar}
                       formatTimeAgo={formatTimeAgo}
@@ -778,6 +780,7 @@ const Share = () => {
                   <ShareSidebar
                     selectedQuestionDetail={selectedQuestionDetail}
                     currentUserProfile={currentUserProfile}
+                    isGuest={isGuest}
                     userInterests={userInterests}
                     allAvailableInterests={allAvailableInterests}
                     toggleInterestPill={toggleInterestPill}

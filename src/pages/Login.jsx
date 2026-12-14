@@ -5,8 +5,8 @@ import AuthImage from "../component/AuthImage"
 import logo from "../../src/assets/image/connect_logo.png"
 import mobileIcon from "../../src/assets/image/mobile.png";
 import passwordIcon from "../../src/assets/image/password.png";
-import { useNavigate } from "react-router-dom";
-import { setCookie } from "../utils/auth";
+import { useNavigate, useLocation } from "react-router-dom";
+import { setCookie, peekLoginRedirect, consumeLoginRedirect } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
 import { useGoogleLogin } from "@react-oauth/google";
 
@@ -17,6 +17,7 @@ const Login = () => {
   const [apiError, setApiError] = useState("");
   const [success, setSuccess] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Validation schema using Yup
   const validationSchema = Yup.object().shape({
@@ -78,21 +79,22 @@ const Login = () => {
           setCookie("isProfileComplete", shouldBeComplete ? "true" : "false", 7);
 
           // Handle redirect based on profile status
+          const pendingRedirect = peekLoginRedirect(location.state?.from, location.search);
           if (shouldBeComplete) {
-            const targetUrl = location.state?.from || "/";
+            const targetUrl = consumeLoginRedirect(location.state?.from, "/", location.search);
             setSuccess("Login successful! Redirecting...");
             setTimeout(() => {
-              navigate(targetUrl);
+              navigate(targetUrl, { replace: true });
             }, 1000);
           } else if (!isEmailVerified) {
             setSuccess("Login successful! Redirecting to email verification...");
             setTimeout(() => {
-              navigate("/email-verification");
+              navigate("/email-verification", { state: pendingRedirect ? { from: pendingRedirect } : undefined });
             }, 1000);
           } else {
             setSuccess("Login successful! Redirecting to complete profile...");
             setTimeout(() => {
-              navigate("/profile-complete");
+              navigate("/profile-complete", { state: pendingRedirect ? { from: pendingRedirect } : undefined });
             }, 1000);
           }
         } else {
@@ -159,21 +161,22 @@ const Login = () => {
           setCookie("isProfileComplete", shouldBeComplete ? "true" : "false", 7);
 
           // Handle redirect based on profile status
+          const pendingRedirect = peekLoginRedirect(location.state?.from, location.search);
           if (shouldBeComplete) {
-            const targetUrl = location.state?.from || "/";
+            const targetUrl = consumeLoginRedirect(location.state?.from, "/", location.search);
             setSuccess("Login successful! Redirecting...");
             setTimeout(() => {
-              navigate(targetUrl);
+              navigate(targetUrl, { replace: true });
             }, 1000);
           } else if (!isEmailVerified) {
             setSuccess("Login successful! Redirecting to email verification...");
             setTimeout(() => {
-              navigate("/email-verification");
+              navigate("/email-verification", { state: pendingRedirect ? { from: pendingRedirect } : undefined });
             }, 1000);
           } else {
             setSuccess("Login successful! Redirecting to complete profile...");
             setTimeout(() => {
-              navigate("/profile-complete");
+              navigate("/profile-complete", { state: pendingRedirect ? { from: pendingRedirect } : undefined });
             }, 1000);
           }
         } else {

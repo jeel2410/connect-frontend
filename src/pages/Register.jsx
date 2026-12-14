@@ -8,6 +8,7 @@ import API_BASE_URL from "../utils/config";
 import Header from "../component/Header";
 import Footer from "../component/Footer";
 import DynamicAuthImage from "../component/DynamicAuthImage";
+import { peekLoginRedirect, saveLoginRedirect } from "../utils/auth";
 
 const Register = () => {
   const [loading, setLoading] = useState(false);
@@ -118,7 +119,10 @@ const Register = () => {
         localStorage.setItem("phoneNumber", fullPhoneNumber);
 
         // Redirect after a short delay to show success message
-        const returnUrl = location.state?.from || (typeof window !== 'undefined' ? sessionStorage.getItem('loginRedirect') : null);
+        const returnUrl = peekLoginRedirect(location.state?.from, location.search);
+        if (returnUrl) {
+          saveLoginRedirect(returnUrl);
+        }
         setTimeout(() => {
           navigate("/otp-verification", {
             state: {

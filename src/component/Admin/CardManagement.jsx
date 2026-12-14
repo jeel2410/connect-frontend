@@ -843,7 +843,8 @@ const CardManagement = () => {
               <th>Features</th>
               {/* <th>Eligibles</th> */}
               <th>Targeting</th>
-              <th>Views</th>
+              <th>Popup Views</th>
+              <th>Ad Views</th>
               <th>Clicks</th>
               <th>Ad Clicks</th>
               <th>Offer Active</th>
@@ -855,19 +856,19 @@ const CardManagement = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="14" className="empty-state">
+                <td colSpan="15" className="empty-state">
                   Loading...
                 </td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan="14" className="empty-state" style={{ color: "red" }}>
+                <td colSpan="15" className="empty-state" style={{ color: "red" }}>
                   {error}
                 </td>
               </tr>
             ) : cards.length === 0 ? (
               <tr>
-                <td colSpan="14" className="empty-state">
+                <td colSpan="15" className="empty-state">
                   No cards found
                 </td>
               </tr>
@@ -921,6 +922,11 @@ const CardManagement = () => {
                   <td>
                     <span className="badge" style={{ backgroundColor: '#f3e5f5', color: '#4a148c', padding: '4px 8px', borderRadius: '4px', fontWeight: 'bold', fontSize: '13px', display: 'inline-flex', alignItems: 'center' }}>
                       {card.views || 0}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="badge" style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '4px 8px', borderRadius: '4px', fontWeight: 'bold', fontSize: '13px', display: 'inline-flex', alignItems: 'center' }}>
+                      {card.adViews || 0}
                     </span>
                   </td>
                   <td>

@@ -393,6 +393,9 @@ const Header = () => {
                 <a href="/ask-share" className={`nav-link ${location.pathname.startsWith('/ask-share') || location.pathname.startsWith('/ask') || location.pathname.startsWith('/share') ? "active" : ""}`}>
                   Ask / Share
                 </a>
+                <a href="/offers" className={`nav-link ${location.pathname === "/offers" ? "active" : ""}`}>
+                  Offers
+                </a>
                 <a href="/features" className="nav-link">
                   Features
                 </a>
@@ -521,6 +524,9 @@ const Header = () => {
                 <>
                   <a href="/ask-share" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
                     Ask / Share
+                  </a>
+                  <a href="/offers" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                    Offers
                   </a>
                   <a href="/features" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
                     Features

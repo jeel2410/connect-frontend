@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { MapPin, MessageCircle } from "lucide-react";
 import Header from "../component/Header";
 import Footer from "../component/Footer";
 import Sidebar from "../component/Sidebar";
 import searchIcon from "../../src/assets/image/serachIcon.png";
 import filterIcon from "../../src/assets/image/filterIcon.png";
-import messageIcon from "../../src/assets/image/bluemessageIcon.png";
 import wrongICon from "../../src/assets/image/wrong.png"
 import rightIcon from "../../src/assets/image/right.png"
 import { getAvatar, resolveImageUrl } from "../utils/avatarHelper";
 import { getCookie, setCookie } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
+import { toast } from "react-toastify";
 
 const Connection = () => {
   const navigate = useNavigate();
@@ -258,28 +259,32 @@ const Connection = () => {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to update Fast Connect setting");
+        const errBody = await response.json().catch(() => ({}));
+        throw new Error(errBody.message || "Failed to update Fast Connect setting");
       }
 
       const result = await response.json();
       if (result.success && result.data && result.data.profile) {
-        setFastConnect(result.data.profile.fastConnect || false);
+        const updatedVal = Boolean(result.data.profile.fastConnect);
+        setFastConnect(updatedVal);
         // Also update the userProfile cookie
         const userProfile = getCookie("userProfile");
         if (userProfile) {
           try {
             const parsed = JSON.parse(userProfile);
-            parsed.fastConnect = result.data.profile.fastConnect;
+            parsed.fastConnect = updatedVal;
             setCookie("userProfile", JSON.stringify(parsed), 7);
           } catch (e) {
             console.error("Error parsing/updating userProfile cookie", e);
           }
         }
+        toast.success(updatedVal ? "Fast Connect enabled" : "Fast Connect disabled");
       }
     } catch (error) {
       console.error("Error updating Fast Connect setting:", error);
       // Revert in case of error
       setFastConnect(!checked);
+      toast.error(error.message || "Failed to update Fast Connect setting");
     } finally {
       setLoadingFastConnect(false);
     }
@@ -676,7 +681,7 @@ const Connection = () => {
                   </span>
                   <input
                     type="text"
-                    placeholder="Search here"
+                    placeholder="Search by name, city..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
@@ -763,48 +768,57 @@ const Connection = () => {
                     </div>
                   ) : (
                     <div className="connections-page-grid">
-                      {displayedActiveConnections.map((connection) => (
-                        <div key={connection._id || connection.id} className="connections-page-item">
-                          <div
-                            className="connections-page-container"
-                            onClick={() => {
-                              const userId = connection._id || connection.id || connection.userId;
-                              if (userId) {
-                                navigate("/userprofile", { state: { userId } });
-                              }
-                            }}
-                            style={{ cursor: "pointer" }}
-                          >
-                            <img
-                              src={getProfileImage(connection)}
-                              alt={getProfileName(connection)}
-                              className="connections-page-avatar"
-                              onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = connection.isBusinessProfile 
-                                  ? "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=200&auto=format&fit=crop" 
-                                  : getAvatar(connection.gender, connection.dateOfBirth || connection.age);
+                      {displayedActiveConnections.map((connection) => {
+                        const subtitle = getProfileSubtitle(connection);
+                        return (
+                          <div key={connection._id || connection.id} className="connections-page-item active-item">
+                            <div
+                              className="connections-page-container"
+                              onClick={() => {
+                                const userId = connection._id || connection.id || connection.userId;
+                                if (userId) {
+                                  navigate("/userprofile", { state: { userId } });
+                                }
                               }}
-                              style={{ objectFit: connection.isBusinessProfile ? 'contain' : 'cover', backgroundColor: connection.isBusinessProfile ? '#fff' : 'transparent' }}
-                            />
-                            <div className="connection-name-content">
-                              <h3>
-                                {getProfileName(connection)}
-                              </h3>
-                              <p>{getProfileSubtitle(connection)}</p>
+                              style={{ cursor: "pointer" }}
+                            >
+                              <img
+                                src={getProfileImage(connection)}
+                                alt={getProfileName(connection)}
+                                className="connections-page-avatar"
+                                onError={(e) => {
+                                  e.target.onerror = null;
+                                  e.target.src = connection.isBusinessProfile 
+                                    ? "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=200&auto=format&fit=crop" 
+                                    : getAvatar(connection.gender, connection.dateOfBirth || connection.age);
+                                }}
+                                style={{ objectFit: connection.isBusinessProfile ? 'contain' : 'cover', backgroundColor: connection.isBusinessProfile ? '#fff' : 'transparent' }}
+                              />
+                              <div className="connection-name-content">
+                                <h3>
+                                  {getProfileName(connection)}
+                                </h3>
+                                {subtitle && (
+                                  <p>
+                                    <MapPin size={13} strokeWidth={2} />
+                                    <span>{subtitle}</span>
+                                  </p>
+                                )}
+                              </div>
                             </div>
+                            <button
+                              type="button"
+                              className="connections-page-message-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleMessage(connection);
+                              }}
+                            >
+                              <MessageCircle size={15} strokeWidth={2} /> Message
+                            </button>
                           </div>
-                          <button
-                            className="connections-page-message-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleMessage(connection);
-                            }}
-                          >
-                            <img src={messageIcon} alt="message" /> Message
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

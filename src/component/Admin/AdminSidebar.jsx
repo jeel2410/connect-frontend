@@ -64,7 +64,6 @@ const AdminSidebar = ({ activeTab, setActiveTab }) => {
     { id: "post-approvals", label: "Topic Approval", icon: ShieldAlert },
     { id: "shared-posts", label: "Topics", icon: Newspaper },
     { id: "share-prompts", label: "Share Prompts", icon: Sparkles },
-    { id: "query-analytics", label: "Query Analytics", icon: BarChart3 },
     { id: "traffic-sources", label: "Traffic Sources", icon: BarChart3 },
     { id: "cards", label: "Offers", icon: CreditCard },
   ];

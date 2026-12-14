@@ -5,7 +5,7 @@ import {
   Users, ChevronDown, ChevronUp, Info, MapPin, Target, Tag, Building2
 } from 'lucide-react';
 import API_BASE_URL from '../utils/config';
-import { getCookie } from '../utils/auth';
+import { getCookie, saveLoginRedirect } from '../utils/auth';
 import { toast } from 'react-toastify';
 
 const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: propSetIsExpanded }) => {
@@ -181,10 +181,9 @@ const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: 
       const token = getCookie('authToken');
       if (!token) {
         toast.info('Please log in to submit');
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('loginRedirect', window.location.pathname);
-        }
-        navigate('/login', { state: { from: window.location.pathname } });
+        const fullPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        const saved = saveLoginRedirect(fullPath);
+        navigate('/login', { state: { from: saved || fullPath } });
         setIsPosting(false);
         return;
       }
@@ -222,10 +221,9 @@ const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: 
               const token = getCookie('authToken');
               if (!token) {
                 toast.info('Please log in to ask or share');
-                if (typeof window !== 'undefined') {
-                  sessionStorage.setItem('loginRedirect', window.location.pathname);
-                }
-                navigate('/login', { state: { from: window.location.pathname } });
+                const fullPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+                const saved = saveLoginRedirect(fullPath);
+                navigate('/login', { state: { from: saved || fullPath } });
                 return;
               }
               setShareType('post');

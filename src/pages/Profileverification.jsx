@@ -17,7 +17,7 @@ import BusinessStep1 from "../../src/component/StepForm/BusinessStep1";
 import BusinessStep2 from "../../src/component/StepForm/BusinessStep2";
 import BusinessStep3 from "../../src/component/StepForm/BusinessStep3";
 import logo from "../../src/assets/image/connect_logo.png";
-import { getCookie, setCookie, logout } from "../utils/auth";
+import { getCookie, setCookie, logout, consumeLoginRedirect } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
 import DynamicAuthImage from "../component/DynamicAuthImage";
 
@@ -81,7 +81,8 @@ const Profileverification = () => {
           const data = await response.json();
           const isExplicitResume = Boolean(location.state?.resumeProfile || location.state?.targetStep);
           if (data.success && data.data && data.data.isProfileComplete && !isExplicitResume) {
-            navigate("/", { replace: true });
+            const targetUrl = consumeLoginRedirect(location.state?.from, "/");
+            navigate(targetUrl, { replace: true });
             return;
           }
         }
@@ -365,8 +366,9 @@ const Profileverification = () => {
         setCookie("isProfileComplete", "true", 7);
         setSuccess("Profile completed successfully! Redirecting...");
 
+        const targetUrl = consumeLoginRedirect(location.state?.from, "/");
         setTimeout(() => {
-          window.location.href = "/";
+          window.location.href = targetUrl;
         }, 1500);
 
       } catch (err) {
@@ -414,7 +416,8 @@ const Profileverification = () => {
 
           if (basicComplete && !isExplicitResume && isProfileComplete) {
             setCookie("isProfileComplete", "true", 7);
-            navigate("/", { replace: true });
+            const targetUrl = consumeLoginRedirect(location.state?.from, "/");
+            navigate(targetUrl, { replace: true });
             return;
           }
 
@@ -1255,7 +1258,8 @@ const Profileverification = () => {
       }
 
       setCookie("isProfileComplete", "true", 7);
-      window.location.href = "/";
+      const targetUrl = consumeLoginRedirect(location.state?.from, "/");
+      window.location.href = targetUrl;
     } catch (err) {
       setApiError(err.message || "Something went wrong while skipping to dashboard.");
       scrollToFirstError();

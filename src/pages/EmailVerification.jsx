@@ -5,7 +5,7 @@ import Header from "../component/Header";
 import Footer from "../component/Footer";
 import DynamicAuthImage from "../component/DynamicAuthImage";
 import API_BASE_URL from "../utils/config";
-import { getCookie, setCookie } from "../utils/auth";
+import { getCookie, setCookie, peekLoginRedirect, consumeLoginRedirect } from "../utils/auth";
 
 const EmailVerification = () => {
   const [email, setEmail] = useState("");
@@ -55,14 +55,17 @@ const EmailVerification = () => {
 
           if (basicComplete) {
             setCookie("isProfileComplete", "true", 7);
-            navigate("/", { replace: true });
+            const targetUrl = consumeLoginRedirect(location.state?.from, "/");
+            navigate(targetUrl, { replace: true });
           } else if (isEmailVerified) {
+            const pendingRedirect = peekLoginRedirect(location.state?.from);
             navigate("/profile-complete", {
               replace: true,
               state: {
                 phoneNumber: phoneNumber || profile?.phoneNumber || "",
                 isEmailVerified: true,
-                email: profile?.email || ""
+                email: profile?.email || "",
+                from: pendingRedirect,
               }
             });
           }
@@ -73,7 +76,7 @@ const EmailVerification = () => {
     };
 
     checkVerificationStatus();
-  }, [navigate, phoneNumber]);
+  }, [navigate, phoneNumber, location.state?.from]);
 
   // Email validation regex
   const isValidEmail = (val) => {
@@ -187,12 +190,14 @@ const EmailVerification = () => {
       setSuccess("Email verified successfully! Redirecting...");
       localStorage.setItem("verifiedEmail", email.trim().toLowerCase());
 
+      const pendingRedirect = peekLoginRedirect(location.state?.from);
       setTimeout(() => {
         navigate("/profile-complete", {
           state: {
             phoneNumber,
             email: email.trim().toLowerCase(),
             isEmailVerified: true,
+            from: pendingRedirect,
           },
         });
       }, 1000);
@@ -321,6 +326,7 @@ const EmailVerification = () => {
         setSuccess("Email verified with Google! Redirecting...");
 
         // Navigate to the next screen (Profile Complete) with name and email pre-filled
+        const pendingRedirect = peekLoginRedirect(location.state?.from);
         setTimeout(() => {
           navigate("/profile-complete", {
             state: {
@@ -328,6 +334,7 @@ const EmailVerification = () => {
               email: verifiedEmail,
               fullName: fullName,
               isEmailVerified: true,
+              from: pendingRedirect,
             },
           });
         }, 1000);

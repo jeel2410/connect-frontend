@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { hasToken, getUserProfile, getCookie, setCookie } from "../utils/auth";
+import { useNavigate, useLocation } from "react-router-dom";
+import { hasToken, getUserProfile, getCookie, setCookie, saveLoginRedirect } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
 
 const AdminProtectedRoute = ({ children }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const intendedUrl = `${location.pathname}${location.search}${location.hash}`;
   const [checking, setChecking] = useState(true);
   const [isUserAdmin, setIsUserAdmin] = useState(false);
 
@@ -13,7 +15,8 @@ const AdminProtectedRoute = ({ children }) => {
       try {
         // First check if user has token
         if (!hasToken()) {
-          navigate("/", { replace: true });
+          const saved = saveLoginRedirect(intendedUrl);
+          navigate("/login", { replace: true, state: saved ? { from: saved } : undefined });
           return;
         }
 
@@ -61,7 +64,7 @@ const AdminProtectedRoute = ({ children }) => {
     };
 
     checkAdminAccess();
-  }, [navigate]);
+  }, [navigate, intendedUrl]);
 
   // Show loading or nothing while checking
   if (checking) {

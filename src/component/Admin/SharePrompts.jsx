@@ -63,6 +63,37 @@ const EMPTY_FORM = {
   isActive: true,
 };
 
+const TRAILING_ICON_REGEX = /(?:\s*(?:[\u2190-\u2BFF\uFE00-\uFE0F\u200D\u20E3]|[\u{1F000}-\u{1FAFF}]|[\u{E0020}-\u{E007F}]))+$/u;
+
+const hasTrailingIcon = (value = "") => TRAILING_ICON_REGEX.test(String(value).trim());
+
+const normalizeInterestKey = (value = "") =>
+  String(value)
+    .trim()
+    .replace(TRAILING_ICON_REGEX, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+/**
+ * Deduplicate merged master + DB interests while retaining the variant ending with an icon.
+ */
+function dedupeInterestOptions(dbInterests = [], masterInterests = []) {
+  const byKey = new Map();
+  for (const raw of [...dbInterests, ...masterInterests]) {
+    const label = String(raw || "").trim();
+    if (!label) continue;
+    const key = normalizeInterestKey(label) || label.toLowerCase();
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, label);
+    } else if (hasTrailingIcon(label) && !hasTrailingIcon(existing)) {
+      byKey.set(key, label);
+    }
+  }
+  return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b));
+}
+
 const TIME_SLOTS = Array.from({ length: 48 }, (_, idx) => {
   const h = String(Math.floor(idx / 2)).padStart(2, "0");
   const m = idx % 2 === 0 ? "00" : "30";
@@ -302,7 +333,7 @@ const SharePrompts = ({ onOpenAnalytics }) => {
     }
   };
 
-  const combinedInterestOptions = Array.from(new Set([...masterInterestOptions, ...interestOptions])).sort();
+  const combinedInterestOptions = dedupeInterestOptions(interestOptions, masterInterestOptions);
 
   const openCreateView = () => {
     setEditingPrompt(null);

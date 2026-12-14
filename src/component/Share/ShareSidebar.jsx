@@ -12,6 +12,7 @@ const cleanStr = (val, fallback = '') => (!val || typeof val !== 'string' || isO
 const ShareSidebar = ({
   selectedQuestionDetail,
   currentUserProfile,
+  isGuest,
   userInterests = [],
   allAvailableInterests = [],
   toggleInterestPill,
@@ -34,6 +35,7 @@ const ShareSidebar = ({
   const token = typeof document !== 'undefined' ? getCookie('authToken') : null;
   const profile = currentUserProfile || getUserProfile();
   const isLoggedIn = Boolean(token && (profile || getCookie('userPhoneNumber')));
+  const hideGuestViews = typeof isGuest === 'boolean' ? isGuest : !isLoggedIn;
   const isBusiness = Boolean(profile?.isBusinessProfile);
   const totalSteps = isBusiness ? 3 : 8;
   const lastCompletedStep = Number(profile?.lastCompletedStep) || 0;
@@ -435,7 +437,7 @@ const ShareSidebar = ({
                                 {title}
                               </div>
                               <div style={{ fontSize: '11px', color: '#777E90' }}>
-                                {answersCount} answers • {formattedViews} views
+                                {hideGuestViews ? `${answersCount} answers` : `${answersCount} answers • ${formattedViews} views`}
                               </div>
                             </div>
                           </div>
@@ -821,7 +823,7 @@ const ShareSidebar = ({
                               {title}
                             </div>
                             <div style={{ fontSize: '11px', color: '#777E90' }}>
-                              {answersCount} answers • {formattedViews} views
+                              {hideGuestViews ? `${answersCount} answers` : `${answersCount} answers • ${formattedViews} views`}
                             </div>
                           </div>
                           <ChevronRight size={16} color="#777E90" style={{ flexShrink: 0, marginTop: '2px' }} />

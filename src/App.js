@@ -29,14 +29,24 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
 import PublicRoute from "./components/PublicRoute";
 import { GoogleOAuthProvider } from "@react-oauth/google";
-import { hasToken, getProfileStatus, useSessionGuard } from "./utils/auth";
+import { hasToken, getProfileStatus, useSessionGuard, peekLoginRedirect, consumeLoginRedirect, saveLoginRedirect } from "./utils/auth";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 // Root route component - shows Register if not authenticated, Home if authenticated
 const RootRoute = () => {
+  const location = useLocation();
   const isAuthenticated = hasToken();
   const isProfileComplete = isAuthenticated ? getProfileStatus() : false;
+
+  useEffect(() => {
+    if (!isAuthenticated || !isProfileComplete) {
+      const queryRedirect = peekLoginRedirect(location.state?.from, location.search);
+      if (queryRedirect) {
+        saveLoginRedirect(queryRedirect);
+      }
+    }
+  }, [isAuthenticated, isProfileComplete, location.state, location.search]);
 
   // If not authenticated, show Register
   if (!isAuthenticated) {
@@ -46,6 +56,12 @@ const RootRoute = () => {
   // If authenticated but profile not complete, show profile completion
   if (!isProfileComplete) {
     return <Profileverification />;
+  }
+
+  // If landing on /login while authenticated with a pending target URL, go there
+  if (location.pathname.toLowerCase() === "/login") {
+    const targetUrl = consumeLoginRedirect(location.state?.from, "/", location.search);
+    return <Navigate to={targetUrl} replace />;
   }
 
   // If authenticated and profile complete, show Home
@@ -117,14 +133,6 @@ function App() {
             }
           />
           <Route
-            path="/offers"
-            element={
-              <ProtectedRoute>
-                <Offer />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/profile"
             element={
               <ProtectedRoute>
@@ -181,6 +189,14 @@ function App() {
             }
           />
           {/* Public Routes - Accessible without authentication */}
+          <Route
+            path="/offers"
+            element={<Offer />}
+          />
+          <Route
+            path="/offer"
+            element={<Navigate to="/offers" replace />}
+          />
           <Route
             path="/ask-share"
             element={<Share />}

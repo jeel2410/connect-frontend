@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Users, ArrowLeftRight, Heart, CreditCard, Share2, HelpCircle, MessageSquare, Mail, RefreshCw, Loader2, ArrowUpRight, Activity, Smile, Building2, Download, AlertCircle, X } from "lucide-react";
+import { Users, ArrowLeftRight, Heart, CreditCard, HelpCircle, MessageSquare, Mail, RefreshCw, Loader2, ArrowUpRight, Activity, Smile, Building2, Download, AlertCircle, X } from "lucide-react";
 import { getDashboardStats, getStatsTrend, downloadStageIncompleteProfilesCSV, getStageIncompleteCounts } from "../../utils/adminApi";
 
 const Dashboard = () => {
@@ -70,22 +70,28 @@ const Dashboard = () => {
   const conversationDepth = stats ? (stats.totalChatMessages / (stats.totalUsers || 1)).toFixed(1) : 0;
   const connectionsRatio = stats ? ((stats.totalConnections ?? stats.totalConnectionRequests ?? 0) / (stats.totalUsers || 1)).toFixed(1) : 0;
 
-  const completionPercentage = stats?.totalUsers > 0
-    ? (stats.completeProfilePercentage ?? ((stats.totalCompleteProfiles / stats.totalUsers) * 100).toFixed(1))
+  const emailVerifiedCount = stats?.totalEmailVerifiedUsers || 0;
+  const emailVerifiedPct = stats?.totalUsers > 0
+    ? (stats?.emailVerifiedPercentage ?? ((emailVerifiedCount / stats.totalUsers) * 100).toFixed(1))
     : 0;
+  const basicProfileCount = stats?.totalBasicProfileUsers || 0;
+  const basicProfilePct = stats?.totalUsers > 0
+    ? (stats?.basicProfilePercentage ?? ((basicProfileCount / stats.totalUsers) * 100).toFixed(1))
+    : 0;
+
   // Completion rate against NEW profiles (signups in the last 7 days) — this is
   // what the "Completed Profiles" box and its datewise trend surface, rather
-  // than the all-time completionPercentage above.
+  // than the all-time completion rate.
   const newProfilesCompletionPercentage = stats?.newProfilesCompletionPercentage ?? 0;
 
   const statCards = [
     {
       id: "users",
-      title: "Total Users",
+      title: "Users",
       value: stats?.totalUsers || 0,
       icon: Users,
       color: "blue",
-      description: `${(stats?.totalCompleteProfiles || 0).toLocaleString()} completed (${completionPercentage}%)`,
+      description: `Email Verified: ${emailVerifiedCount.toLocaleString()} (${emailVerifiedPct}%) / Basic Profile: ${basicProfileCount.toLocaleString()} (${basicProfilePct}%)`,
       accentBg: "linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%)",
       iconColor: "#0284C7",
       borderColor: "#38BDF8",
@@ -106,11 +112,9 @@ const Dashboard = () => {
       title: "Completed Profiles",
       value: stats?.totalCompleteProfiles || 0,
       percentage: newProfilesCompletionPercentage,
-      verifiedEmailPercentage: stats?.completedVerifiedEmailPercentage ?? 0,
-      verifiedEmailCount: stats?.completedVerifiedProfiles || 0,
       icon: Smile,
       color: "emerald",
-      description: `Email Verified: ${stats?.completedVerifiedEmailPercentage ?? 0}% (${stats?.completedVerifiedProfiles || 0}/${stats?.totalCompleteProfiles || 0}) • 7-day completion: ${newProfilesCompletionPercentage}%`,
+      description: `Interest: ${(stats?.totalUsersWithInterests || 0).toLocaleString()} / Industry: ${(stats?.totalUsersWithIndustry || 0).toLocaleString()}`,
       accentBg: "linear-gradient(135deg, #ECFDF5 0%, #A7F3D0 100%)",
       iconColor: "#059669",
       borderColor: "#34D399",
@@ -121,7 +125,7 @@ const Dashboard = () => {
       value: stats?.totalConnections || 0,
       icon: ArrowLeftRight,
       color: "purple",
-      description: `Incoming / Pending: ${(stats?.totalPendingConnectionRequests ?? stats?.totalConnectionRequests ?? 0).toLocaleString()}`,
+      description: `Incoming ${(stats?.totalIncomingConnectionRequests ?? stats?.totalConnectionRequests ?? 0).toLocaleString()} / Pending ${(stats?.totalPendingConnectionRequests ?? stats?.totalConnectionRequests ?? 0).toLocaleString()}`,
       accentBg: "linear-gradient(135deg, #F3E8FF 0%, #E9D5FF 100%)",
       iconColor: "#7E22CE",
       borderColor: "#C084FC",
@@ -141,7 +145,7 @@ const Dashboard = () => {
       id: "offers",
       trendStatId: "offer-clicks",
       trendTitle: "Offer Clicks",
-      title: "Total Offers",
+      title: "Offers",
       value: stats?.totalOffers || 0,
       icon: CreditCard,
       color: "amber",
@@ -152,7 +156,7 @@ const Dashboard = () => {
     },
     {
       id: "notification-mails",
-      title: "Notification Mails",
+      title: "Scheduled Mails",
       value: stats?.totalNotificationMails || 0,
       icon: Mail,
       color: "indigo",
@@ -162,26 +166,16 @@ const Dashboard = () => {
       borderColor: "#818CF8",
     },
     {
-      id: "asked",
-      title: "Total Asked",
-      value: stats?.totalAskedItems || 0,
+      id: "asked-shared",
+      title: "Asked / Shared",
+      value: (stats?.totalAskedItems || 0) + (stats?.totalSharedItems || 0),
+      displayValue: `${(stats?.totalAskedItems || 0).toLocaleString()} / ${(stats?.totalSharedItems || 0).toLocaleString()}`,
       icon: HelpCircle,
       color: "blue",
-      description: "Questions asked by members",
+      description: `Views: ${(stats?.totalAskShareViews || 0).toLocaleString()} | Responses: ${(stats?.totalAskShareResponses || 0).toLocaleString()}`,
       accentBg: "linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%)",
       iconColor: "#0284C7",
       borderColor: "#38BDF8",
-    },
-    {
-      id: "shared",
-      title: "Shared Items",
-      value: stats?.totalSharedItems || 0,
-      icon: Share2,
-      color: "emerald",
-      description: `Total Views: ${(stats?.totalShareViews || 0).toLocaleString()}`,
-      accentBg: "linear-gradient(135deg, #D1FAE5 0%, #A7F3D0 100%)",
-      iconColor: "#047857",
-      borderColor: "#34D399",
     },
     {
       id: "messages",
@@ -244,7 +238,7 @@ const Dashboard = () => {
               </div>
               <div className="card-middle">
                 <div style={{ display: "flex", alignItems: "baseline", gap: "8px" }}>
-                  <span className="card-value">{card.value.toLocaleString()}</span>
+                  <span className="card-value">{card.displayValue ?? card.value.toLocaleString()}</span>
                   {card.percentage !== undefined && (
                     <span style={{ fontSize: "14px", fontWeight: "700", color: "#059669" }}>
                       ({card.percentage}%)
@@ -580,7 +574,34 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
             <>
               {/* Summary Cards */}
               <div className="trend-summary-row">
-                {statId === "likes-shares" ? (
+                {statId === "asked-shared" ? (
+                  <>
+                    <div className="trend-summary-card">
+                      <span className="summary-label">7-Day Asked</span>
+                      <span className="summary-val" style={{ color: "#0284C7" }}>
+                        {data.reduce((sum, d) => sum + (d.askedCount || 0), 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="trend-summary-card">
+                      <span className="summary-label">7-Day Shared</span>
+                      <span className="summary-val" style={{ color: "#047857" }}>
+                        {data.reduce((sum, d) => sum + (d.sharedCount || 0), 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="trend-summary-card">
+                      <span className="summary-label">All-Time Views</span>
+                      <span className="summary-val">
+                        {(stats?.totalAskShareViews || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="trend-summary-card">
+                      <span className="summary-label">All-Time Responses</span>
+                      <span className="summary-val">
+                        {(stats?.totalAskShareResponses || 0).toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                ) : statId === "likes-shares" ? (
                   <>
                     <div className="trend-summary-card">
                       <span className="summary-label">7-Day Likes</span>
@@ -693,6 +714,44 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                         {maxPoint ? `${maxPoint.count} (${maxPoint.date})` : "-"}
                       </span>
                     </div>
+                    {statId === "users" && (
+                      <>
+                        <div className="trend-summary-card">
+                          <span className="summary-label">Email Verified</span>
+                          <span className="summary-val" style={{ color: "#2563EB" }}>
+                            {(stats?.totalEmailVerifiedUsers || 0).toLocaleString()}{" "}
+                            <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
+                              ({stats?.emailVerifiedPercentage ?? 0}%)
+                            </span>
+                          </span>
+                        </div>
+                        <div className="trend-summary-card">
+                          <span className="summary-label">Basic Profile</span>
+                          <span className="summary-val" style={{ color: "#D97706" }}>
+                            {(stats?.totalBasicProfileUsers || 0).toLocaleString()}{" "}
+                            <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
+                              ({stats?.basicProfilePercentage ?? 0}%)
+                            </span>
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    {statId === "connections" && (
+                      <>
+                        <div className="trend-summary-card">
+                          <span className="summary-label">Incoming</span>
+                          <span className="summary-val" style={{ color: currentTheme.main }}>
+                            {(stats?.totalIncomingConnectionRequests ?? stats?.totalConnectionRequests ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="trend-summary-card">
+                          <span className="summary-label">Pending</span>
+                          <span className="summary-val" style={{ color: currentTheme.main }}>
+                            {(stats?.totalPendingConnectionRequests ?? stats?.totalConnectionRequests ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+                      </>
+                    )}
                     {statId === "messages" && (
                       <div className="trend-summary-card">
                         <span className="summary-label">Total Conversations</span>
@@ -919,7 +978,14 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
               <div className="trend-table-container">
                 <table className="trend-table">
                   <thead>
-                    {statId === "likes-shares" ? (
+                    {statId === "asked-shared" ? (
+                      <tr>
+                        <th>Date</th>
+                        <th style={{ textAlign: "right" }}>Asked</th>
+                        <th style={{ textAlign: "right" }}>Shared</th>
+                        <th style={{ textAlign: "right" }}>Total</th>
+                      </tr>
+                    ) : statId === "likes-shares" ? (
                       <tr>
                         <th>Date</th>
                         <th style={{ textAlign: "right" }}>Likes</th>
@@ -1049,7 +1115,19 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                     {data.slice().reverse().map((row, i) => (
                       <tr key={i}>
                         <td className="trend-td-date">{row.date}</td>
-                        {statId === "likes-shares" ? (
+                        {statId === "asked-shared" ? (
+                          <>
+                            <td className="trend-td-count" style={{ color: "#0284C7", fontWeight: "500", textAlign: "right" }}>
+                              {(row.askedCount || 0).toLocaleString()}
+                            </td>
+                            <td className="trend-td-count" style={{ color: "#047857", fontWeight: "500", textAlign: "right" }}>
+                              {(row.sharedCount || 0).toLocaleString()}
+                            </td>
+                            <td className="trend-td-count" style={{ color: currentTheme.main, fontWeight: "700", textAlign: "right" }}>
+                              {row.count.toLocaleString()}
+                            </td>
+                          </>
+                        ) : statId === "likes-shares" ? (
                           <>
                             <td className="trend-td-count" style={{ color: "#BE185D", fontWeight: "500", textAlign: "right" }}>
                               {(row.likesCount || 0).toLocaleString()}

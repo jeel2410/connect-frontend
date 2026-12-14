@@ -72,6 +72,56 @@ export const isAdmin = () => {
   return profile && profile.role === 'admin';
 };
 
+const LOGIN_REDIRECT_KEY = "loginRedirect";
+const AUTH_REDIRECT_EXCLUDED_PATHS = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/otp-verification",
+  "/email-verification",
+  "/profile-complete",
+]);
+
+// Validate internal redirect paths (blocks open redirects and auth-route loops)
+export const normalizeInternalRedirect = (target) => {
+  if (!target || typeof target !== "string") return null;
+  const trimmed = target.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  const pathname = trimmed.split(/[?#]/)[0].toLowerCase();
+  if (AUTH_REDIRECT_EXCLUDED_PATHS.has(pathname)) return null;
+  return trimmed;
+};
+
+export const saveLoginRedirect = (target) => {
+  const normalized = normalizeInternalRedirect(target);
+  if (normalized && typeof window !== "undefined") {
+    sessionStorage.setItem(LOGIN_REDIRECT_KEY, normalized);
+  }
+  return normalized;
+};
+
+export const peekLoginRedirect = (stateFrom = null, search = "") => {
+  const direct = normalizeInternalRedirect(stateFrom);
+  if (direct) return direct;
+  if (search) {
+    const params = new URLSearchParams(search);
+    const fromQuery = normalizeInternalRedirect(params.get("redirect") || params.get("from"));
+    if (fromQuery) return fromQuery;
+  }
+  if (typeof window !== "undefined") {
+    return normalizeInternalRedirect(sessionStorage.getItem(LOGIN_REDIRECT_KEY));
+  }
+  return null;
+};
+
+export const consumeLoginRedirect = (stateFrom = null, fallback = "/", search = "") => {
+  const target = peekLoginRedirect(stateFrom, search) || fallback;
+  if (typeof window !== "undefined") {
+    sessionStorage.removeItem(LOGIN_REDIRECT_KEY);
+  }
+  return target;
+};
+
 // ─── Logout ───────────────────────────────────────────────────────────────────
 // Central logout: clears all cookies/localStorage and redirects to login.
 export const logout = () => {
@@ -84,6 +134,9 @@ export const logout = () => {
   deleteCookie("userPhoneNumber");
   deleteCookie("userCurrentLocation");
   localStorage.removeItem("phoneNumber");
+  if (typeof window !== "undefined") {
+    sessionStorage.removeItem(LOGIN_REDIRECT_KEY);
+  }
   window.location.href = "/";
 };
 

@@ -16,10 +16,9 @@ const Offer = () => {
     const fetchCategories = async () => {
       try {
         const token = getCookie("authToken");
+        const headers = token ? { "Authorization": `Bearer ${token}` } : {};
         const res = await fetch(`${API_BASE_URL}/api/list/offer-categories`, {
-          headers: {
-            "Authorization": `Bearer ${token}`
-          }
+          headers
         });
         const data = await res.json();
         if (data.success && data.data && data.data.categories) {

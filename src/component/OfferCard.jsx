@@ -27,13 +27,14 @@ export default function OfferCard({ searchQuery = "", selectedCategory = "all" }
         }
         
         const url = `${API_BASE_URL}/api/list/cards${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
-        
+        const headers = { "Content-Type": "application/json" };
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
+
         const response = await fetch(url, {
           method: "GET",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
+          headers,
         });
         
         if (!response.ok) {
@@ -104,12 +105,13 @@ export default function OfferCard({ searchQuery = "", selectedCategory = "all" }
   const handleCheckNowClick = async (cardId) => {
     try {
       const token = getCookie("authToken");
+      const headers = { "Content-Type": "application/json" };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
       await fetch(`${API_BASE_URL}/api/list/cards/${cardId}/click`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers,
       });
     } catch (err) {
       console.error("Error tracking click:", err);

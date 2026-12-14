@@ -1,28 +1,31 @@
 import React, { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { isAuthenticated, hasToken, getProfileStatus } from "../utils/auth";
+import { useNavigate, useLocation } from "react-router-dom";
+import { hasToken, getProfileStatus, saveLoginRedirect } from "../utils/auth";
 
 const ProtectedRoute = ({ children }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const intendedUrl = `${location.pathname}${location.search}${location.hash}`;
 
   useEffect(() => {
     // Check if user has token
     if (!hasToken()) {
-      // No token - redirect to root (which will show Register)
-      navigate("/", { replace: true });
+      // Preserve requested URL so post-OTP / post-login returns here
+      const saved = saveLoginRedirect(intendedUrl);
+      navigate("/login", { replace: true, state: saved ? { from: saved } : undefined });
       return;
     }
 
     // User has token - check if profile is complete
     const isProfileComplete = getProfileStatus();
     if (!isProfileComplete) {
-      // Has token but profile not complete - redirect to profile completion
-       navigate("/profile-complete", { replace: true });
+      const saved = saveLoginRedirect(intendedUrl);
+      navigate("/profile-complete", { replace: true, state: saved ? { from: saved } : undefined });
       return;
     }
 
     // User is authenticated and profile is complete - allow access
-  }, [navigate]);
+  }, [navigate, intendedUrl]);
 
   // Check authentication status
   if (!hasToken()) {
