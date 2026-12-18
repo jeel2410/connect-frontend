@@ -18,6 +18,7 @@ import {
   X,
   CheckCircle2,
   RefreshCw,
+  Send,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
@@ -26,7 +27,9 @@ import {
   resumeScheduledMailers,
   clearScheduledMailerQueue,
   downloadScheduledMailerLogs,
+  sendTestScheduledMailer,
 } from "../../utils/adminApi";
+import { getCookie, getUserProfile } from "../../utils/auth";
 
 const MAILER_TYPE_OPTIONS = [
   { value: "CITY_INDUSTRY_SNAPSHOT", label: "Network Snapshot Mailers" },
@@ -35,6 +38,7 @@ const MAILER_TYPE_OPTIONS = [
 ];
 
 const DATE_RANGE_OPTIONS = [
+  { value: "today", label: "Today" },
   { value: "7d", label: "Last 7 Days" },
   { value: "14d", label: "Last 14 Days" },
   { value: "30d", label: "Last 30 Days" },
@@ -42,6 +46,15 @@ const DATE_RANGE_OPTIONS = [
 ];
 
 const LOG_DOWNLOAD_PASSCODE = "5533";
+
+const getDefaultTestEmail = () => {
+  try {
+    const profile = getUserProfile();
+    return getCookie("userEmail") || profile?.email || "";
+  } catch (e) {
+    return "";
+  }
+};
 
 function formatCompactCount(val) {
   const num = Number(val) || 0;
@@ -78,6 +91,7 @@ const MailerAnalytics = ({ onBack }) => {
       schedule: "-",
       nextRun: "-",
       service: "-",
+      sendingSpeed: "-",
       status: "Active",
       isPaused: false,
     },
@@ -88,6 +102,11 @@ const MailerAnalytics = ({ onBack }) => {
   const [passcodeInput, setPasscodeInput] = useState("");
   const [passcodeError, setPasscodeError] = useState("");
   const [downloadingCsv, setDownloadingCsv] = useState(false);
+
+  const [showTestMailModal, setShowTestMailModal] = useState(false);
+  const [testEmail, setTestEmail] = useState("");
+  const [sendingTestMail, setSendingTestMail] = useState(false);
+  const [testMailFeedback, setTestMailFeedback] = useState({ type: "", message: "" });
 
   const fetchAnalytics = useCallback(async (typeVal, rangeVal) => {
     try {
@@ -160,6 +179,34 @@ const MailerAnalytics = ({ onBack }) => {
     setPasscodeInput("");
     setPasscodeError("");
     setShowPasscodeModal(true);
+  };
+
+  const handleOpenTestMailModal = () => {
+    setTestEmail(getDefaultTestEmail());
+    setTestMailFeedback({ type: "", message: "" });
+    setShowTestMailModal(true);
+  };
+
+  const handleSendTestMail = async (e) => {
+    e.preventDefault();
+    if (!testEmail || !mailerType) return;
+    try {
+      setSendingTestMail(true);
+      setTestMailFeedback({ type: "", message: "" });
+      const response = await sendTestScheduledMailer(mailerType, testEmail.trim());
+      if (response.success) {
+        setTestMailFeedback({ type: "success", message: `Test mail sent successfully to ${testEmail.trim()}` });
+        setTimeout(() => {
+          setShowTestMailModal(false);
+        }, 2000);
+      } else {
+        setTestMailFeedback({ type: "error", message: response.message || "Failed to send test mail" });
+      }
+    } catch (err) {
+      setTestMailFeedback({ type: "error", message: err.message || "Failed to send test mail" });
+    } finally {
+      setSendingTestMail(false);
+    }
   };
 
   const handleConfirmDownloadLogs = async (e) => {
@@ -501,6 +548,28 @@ const MailerAnalytics = ({ onBack }) => {
 
           <button
             type="button"
+            onClick={handleOpenTestMailModal}
+            style={{
+              height: "38px",
+              padding: "0 15px",
+              borderRadius: "8px",
+              border: "1px solid #FDBA74",
+              background: "#FFF7ED",
+              color: "#EA650A",
+              fontSize: "13px",
+              fontWeight: "600",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "7px",
+              cursor: "pointer",
+            }}
+          >
+            <Mail size={14} />
+            <span>Test Mail</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleOpenDownloadModal}
             style={{
               height: "38px",
@@ -765,27 +834,34 @@ const MailerAnalytics = ({ onBack }) => {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "13px" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "95px 12px 1fr", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "105px 12px 1fr", alignItems: "center" }}>
               <span style={{ color: "#475569" }}>Mailer Type</span>
               <span style={{ color: "#64748B" }}>:</span>
               <strong style={{ color: "#09122E" }}>{details?.mailerTypeLabel}</strong>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "95px 12px 1fr", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "105px 12px 1fr", alignItems: "center" }}>
               <span style={{ color: "#475569" }}>Schedule</span>
               <span style={{ color: "#64748B" }}>:</span>
               <strong style={{ color: "#09122E" }}>{details?.schedule}</strong>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "95px 12px 1fr", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "105px 12px 1fr", alignItems: "center" }}>
               <span style={{ color: "#475569" }}>Next Run</span>
               <span style={{ color: "#64748B" }}>:</span>
               <strong style={{ color: "#09122E" }}>{details?.nextRun}</strong>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "95px 12px 1fr", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "105px 12px 1fr", alignItems: "center" }}>
               <span style={{ color: "#475569" }}>Service</span>
               <span style={{ color: "#64748B" }}>:</span>
               <strong style={{ color: "#09122E" }}>{details?.service}</strong>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "95px 12px 1fr", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "105px 12px 1fr", alignItems: "center" }}>
+              <span style={{ color: "#475569" }}>Sending Speed</span>
+              <span style={{ color: "#64748B" }}>:</span>
+              <strong style={{ color: "#09122E" }}>
+                {details?.sendingSpeed || (details?.emailsPerMinute ? `${details.emailsPerMinute} emails/min` : "-")}
+              </strong>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "105px 12px 1fr", alignItems: "center" }}>
               <span style={{ color: "#475569" }}>Status</span>
               <span style={{ color: "#64748B" }}>:</span>
               <span>
@@ -1044,6 +1120,128 @@ const MailerAnalytics = ({ onBack }) => {
                   style={{ padding: "8px 16px", borderRadius: "8px", border: "none", background: "#1D4ED8", color: "#FFFFFF", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}
                 >
                   {downloadingCsv ? "Downloading..." : "Download CSV"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Send Test Mail Modal (same as Scheduled Mailers page) */}
+      {showTestMailModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(9, 18, 46, 0.55)",
+            backdropFilter: "blur(3px)",
+            zIndex: 10000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+          onClick={() => setShowTestMailModal(false)}
+        >
+          <div
+            style={{
+              background: "#FFFFFF",
+              borderRadius: "16px",
+              maxWidth: "460px",
+              width: "100%",
+              padding: "24px",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.2)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div style={{ width: "36px", height: "36px", borderRadius: "10px", background: "#FFF7ED", display: "flex", alignItems: "center", justifyContent: "center", color: "#EA650A" }}>
+                  <Mail size={18} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: "#09122E" }}>
+                    Send Test Mail
+                  </h3>
+                  <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748B" }}>
+                    Send sample {MAILER_TYPE_OPTIONS.find((o) => o.value === mailerType)?.label || mailerType} to test inbox delivery
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowTestMailModal(false)} style={{ background: "none", border: "none", cursor: "pointer" }}>
+                <X size={18} color="#64748B" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendTestMail} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div>
+                <label htmlFor="analyticsTestEmail" style={{ display: "block", fontSize: "12px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                  Recipient Email Address
+                </label>
+                <input
+                  id="analyticsTestEmail"
+                  type="email"
+                  autoFocus
+                  required
+                  placeholder="e.g. you@example.com"
+                  value={testEmail}
+                  onChange={(e) => setTestEmail(e.target.value)}
+                  style={{
+                    width: "100%",
+                    height: "40px",
+                    padding: "0 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #CBD5E1",
+                    fontSize: "14px",
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
+
+              {testMailFeedback.message && (
+                <div
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                    fontWeight: "600",
+                    textAlign: "center",
+                    background: testMailFeedback.type === "success" ? "#DCFCE7" : "#FEF2F2",
+                    color: testMailFeedback.type === "success" ? "#15803D" : "#B91C1C",
+                    border: `1px solid ${testMailFeedback.type === "success" ? "#BBF7D0" : "#FECACA"}`,
+                  }}
+                >
+                  {testMailFeedback.message}
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowTestMailModal(false)}
+                  style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#334155", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingTestMail}
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    border: "none",
+                    background: "#EA650A",
+                    color: "#FFFFFF",
+                    fontSize: "13px",
+                    fontWeight: "600",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    cursor: sendingTestMail ? "not-allowed" : "pointer",
+                  }}
+                >
+                  <Send size={14} />
+                  <span>{sendingTestMail ? "Sending..." : "Send Test"}</span>
                 </button>
               </div>
             </form>

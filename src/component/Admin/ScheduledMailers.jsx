@@ -45,6 +45,14 @@ const getDefaultTestEmail = () => {
   }
 };
 
+const ACTIVE_DAYS_OPTIONS = [
+  { value: "7", label: "Active in last 7 days" },
+  { value: "15", label: "Active in last 15 days" },
+  { value: "30", label: "Active in last 30 days" },
+  { value: "45", label: "Active in last 45 days" },
+  { value: "all", label: "All Users (Any time)" },
+];
+
 const ScheduledMailers = ({ onOpenAnalytics }) => {
   const [totalVerifiedEmails, setTotalVerifiedEmails] = useState(0);
   const [stats, setStats] = useState({
@@ -56,9 +64,9 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
 
   const [settings, setSettings] = useState({
     INCOMPLETE_PROFILE: { isEnabled: true, daysOfWeek: [0], sendTime: "09:00", specificDate: "", subject: "", body: "" },
-    CITY_INDUSTRY_SNAPSHOT: { isEnabled: true, daysOfWeek: [0], sendTime: "10:00", specificDate: "", subject: "", body: "" },
-    OFFER_OF_THE_DAY: { isEnabled: true, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], sendTime: "12:00", specificDate: "", subject: "", body: "" },
-    ASK_SHARE: { isEnabled: true, daysOfWeek: [3], sendTime: "10:00", specificDate: "", subject: "", body: "" }
+    CITY_INDUSTRY_SNAPSHOT: { isEnabled: true, onlyActiveUsers: false, activeDays: "all", daysOfWeek: [0], sendTime: "10:00", specificDate: "", subject: "", body: "" },
+    OFFER_OF_THE_DAY: { isEnabled: true, onlyActiveUsers: false, activeDays: "all", daysOfWeek: [0, 1, 2, 3, 4, 5, 6], sendTime: "12:00", specificDate: "", subject: "", body: "" },
+    ASK_SHARE: { isEnabled: true, onlyActiveUsers: false, activeDays: "all", daysOfWeek: [3], sendTime: "10:00", specificDate: "", subject: "", body: "" }
   });
   const [scheduleInputs, setScheduleInputs] = useState({
     INCOMPLETE_PROFILE: { daysOfWeek: [0], sendTime: "09:00", specificDate: "" },
@@ -163,23 +171,28 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
     }
   };
 
+  const buildUpdatedTypeSettings = (type, overrides = {}) => {
+    const currentSched = scheduleInputs[type] || {};
+    return {
+      ...settings,
+      [type]: {
+        ...settings[type],
+        isEnabled: settings[type]?.isEnabled ?? true,
+        daysOfWeek: currentSched.daysOfWeek || [0],
+        sendTime: currentSched.sendTime || "09:00",
+        specificDate: currentSched.specificDate || null,
+        subject: subjectInputs[type],
+        body: bodyInputs[type],
+        ...overrides,
+      }
+    };
+  };
+
   const handleSaveSettings = async (type) => {
     try {
       setSavingType(type);
       setSaveFeedback({ type: "", message: "", cardType: "" });
-      const currentSched = scheduleInputs[type] || {};
-      const updatedSettings = {
-        ...settings,
-        [type]: {
-          ...settings[type],
-          isEnabled: settings[type]?.isEnabled ?? true,
-          daysOfWeek: currentSched.daysOfWeek || [0],
-          sendTime: currentSched.sendTime || "09:00",
-          specificDate: currentSched.specificDate || null,
-          subject: subjectInputs[type],
-          body: bodyInputs[type]
-        }
-      };
+      const updatedSettings = buildUpdatedTypeSettings(type);
       const response = await updateScheduledMailerSettings(updatedSettings);
       if (response.success && response.data?.settings) {
         setSettings(response.data.settings);
@@ -201,7 +214,6 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
   const handleToggleChange = async (type, isEnabled) => {
     try {
       setSaveFeedback({ type: "", message: "", cardType: "" });
-      // Optimistic update
       setSettings(prev => ({
         ...prev,
         [type]: {
@@ -209,19 +221,7 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
           isEnabled
         }
       }));
-      const currentSched = scheduleInputs[type] || {};
-      const updatedSettings = {
-        ...settings,
-        [type]: {
-          ...settings[type],
-          isEnabled,
-          daysOfWeek: currentSched.daysOfWeek || [0],
-          sendTime: currentSched.sendTime || "09:00",
-          specificDate: currentSched.specificDate || null,
-          subject: subjectInputs[type],
-          body: bodyInputs[type]
-        }
-      };
+      const updatedSettings = buildUpdatedTypeSettings(type, { isEnabled });
       await updateScheduledMailerSettings(updatedSettings);
       setSaveFeedback({ type: "success", message: `${formatType(type)} mailer is now ${isEnabled ? "enabled" : "disabled"}.`, cardType: type });
       setTimeout(() => {
@@ -229,7 +229,6 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
       }, 3000);
     } catch (err) {
       console.error("Error toggling status:", err);
-      // Revert optimistic update
       setSettings(prev => ({
         ...prev,
         [type]: {
@@ -239,6 +238,90 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
       }));
       setSaveFeedback({ type: "error", message: "Failed to update status: " + err.message, cardType: type });
     }
+  };
+
+  const handleActiveUsersSettingChange = async (type, patch, successMsg) => {
+    const prevTypeSettings = settings[type];
+    try {
+      setSaveFeedback({ type: "", message: "", cardType: "" });
+      setSettings(prev => ({
+        ...prev,
+        [type]: {
+          ...prev[type],
+          ...patch
+        }
+      }));
+      const updatedSettings = buildUpdatedTypeSettings(type, patch);
+      await updateScheduledMailerSettings(updatedSettings);
+      setSaveFeedback({ type: "success", message: successMsg, cardType: type });
+      setTimeout(() => {
+        setSaveFeedback({ type: "", message: "", cardType: "" });
+      }, 3000);
+    } catch (err) {
+      console.error("Error updating active-users filter:", err);
+      setSettings(prev => ({
+        ...prev,
+        [type]: prevTypeSettings
+      }));
+      setSaveFeedback({ type: "error", message: "Failed to update active-user filter: " + err.message, cardType: type });
+    }
+  };
+
+  const renderActiveUsersFilter = (type) => {
+    const onlyActive = Boolean(settings[type]?.onlyActiveUsers);
+    const activeDays = settings[type]?.activeDays || "all";
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <span style={{ fontSize: "13px", fontWeight: "600", color: "#374151" }}>Only active users</span>
+          <label className="switch" style={{ position: "relative", display: "inline-block", width: "40px", height: "20px" }}>
+            <input
+              type="checkbox"
+              checked={onlyActive}
+              onChange={(e) =>
+                handleActiveUsersSettingChange(
+                  type,
+                  { onlyActiveUsers: e.target.checked, activeDays },
+                  `${formatType(type)}: Only active users ${e.target.checked ? "enabled" : "disabled"}.`
+                )
+              }
+              style={{ opacity: 0, width: 0, height: 0 }}
+            />
+            <span className="slider round" style={{ position: "absolute", cursor: "pointer", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: onlyActive ? "#EA650A" : "#ccc", transition: ".4s", borderRadius: "20px" }}>
+              <span style={{ position: "absolute", content: "''", height: "14px", width: "14px", left: onlyActive ? "22px" : "3px", bottom: "3px", backgroundColor: "white", transition: ".4s", borderRadius: "50%" }}></span>
+            </span>
+          </label>
+        </div>
+        <select
+          value={activeDays}
+          disabled={!onlyActive}
+          title={!onlyActive ? "Enable 'Only active users' to filter by activity window" : "Select active-user window"}
+          onChange={(e) =>
+            handleActiveUsersSettingChange(
+              type,
+              { onlyActiveUsers: onlyActive, activeDays: e.target.value },
+              `${formatType(type)} audience updated.`
+            )
+          }
+          style={{
+            width: "100%",
+            padding: "7px 10px",
+            borderRadius: "8px",
+            border: "1px solid #CBD5E1",
+            backgroundColor: onlyActive ? "#FFFFFF" : "#F1F5F9",
+            fontSize: "12.5px",
+            color: "#1E293B",
+            fontWeight: "500",
+            opacity: onlyActive ? 1 : 0.65,
+            cursor: onlyActive ? "pointer" : "not-allowed",
+          }}
+        >
+          {ACTIVE_DAYS_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+      </div>
+    );
   };
 
   const handleDayToggle = (type, dayIndex) => {
@@ -749,6 +832,8 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
               </label>
             </div>
 
+            {renderActiveUsersFilter("CITY_INDUSTRY_SNAPSHOT")}
+
             {/* Schedule Timing & Days Selector */}
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div>
@@ -907,6 +992,8 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
               </label>
             </div>
 
+            {renderActiveUsersFilter("OFFER_OF_THE_DAY")}
+
             {/* Schedule Timing & Days Selector */}
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div>
@@ -1064,6 +1151,8 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
                 </span>
               </label>
             </div>
+
+            {renderActiveUsersFilter("ASK_SHARE")}
 
             {/* Schedule Timing & Days Selector */}
             <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "10px 12px", display: "flex", flexDirection: "column", gap: "10px" }}>
