@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Search, Mail, Phone, ChevronLeft, ChevronRight, SlidersHorizontal, X, Upload, AlertCircle, CheckCircle, FileText } from "lucide-react";
-import { getUsers, toggleUserStatus, deleteUser, unverifyBouncedEmails } from "../../utils/adminApi";
+import { getUsers, toggleUserStatus, deleteUser, unverifyBouncedEmails, uploadOpensCsv } from "../../utils/adminApi";
 import API_BASE_URL from "../../utils/config";
 import { getCookie } from "../../utils/auth";
 import { toast } from "react-toastify";
@@ -61,6 +61,152 @@ const UserManagement = () => {
   const [parsedEmails, setParsedEmails] = useState([]);
   const [submittingBounce, setSubmittingBounce] = useState(false);
   const [bounceFeedback, setBounceFeedback] = useState(null);
+
+  // Opens CSV upload state
+  const [showOpensModal, setShowOpensModal] = useState(false);
+  const [selectedOpensFile, setSelectedOpensFile] = useState(null);
+  const [parsedOpenEntries, setParsedOpenEntries] = useState([]);
+  const [submittingOpens, setSubmittingOpens] = useState(false);
+  const [opensFeedback, setOpensFeedback] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const parseCsvLine = (line) => {
+    const cells = [];
+    let current = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === "," && !inQuotes) {
+        cells.push(current.trim());
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    cells.push(current.trim());
+    return cells;
+  };
+
+  const parseOpensDateToIso = (raw) => {
+    if (!raw) return null;
+    const str = String(raw).replace(/\0/g, "").trim();
+    if (!str) return null;
+    const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    if (dmyMatch) {
+      const day = parseInt(dmyMatch[1], 10);
+      const month = parseInt(dmyMatch[2], 10);
+      const year = parseInt(dmyMatch[3], 10);
+      const hour = dmyMatch[4] !== undefined ? parseInt(dmyMatch[4], 10) : 0;
+      const minute = dmyMatch[5] !== undefined ? parseInt(dmyMatch[5], 10) : 0;
+      const second = dmyMatch[6] !== undefined ? parseInt(dmyMatch[6], 10) : 0;
+      if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+        return null;
+      }
+      const utcMs = Date.UTC(year, month - 1, day, hour, minute, second) - (330 * 60 * 1000);
+      const parsed = new Date(utcMs);
+      return isNaN(parsed.getTime()) ? null : parsed.toISOString();
+    }
+    const fallback = new Date(str);
+    return isNaN(fallback.getTime()) ? null : fallback.toISOString();
+  };
+
+  const handleOpensFileChange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setSelectedOpensFile(file);
+    setOpensFeedback(null);
+    try {
+      const rawText = await file.text();
+      const cleanText = rawText.replace(/\0/g, "");
+      const lines = cleanText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length === 0) {
+        setParsedOpenEntries([]);
+        setOpensFeedback({ type: "error", message: "The selected CSV file is empty." });
+        return;
+      }
+
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      let dateColIdx = 1; // Column B
+      let emailColIdx = 2; // Column C
+      let startRow = 0;
+
+      const firstRow = parseCsvLine(lines[0]).map((c) => c.toLowerCase());
+      const reqIdx = firstRow.findIndex((c) => c === "requested on");
+      const toIdx = firstRow.findIndex((c) => c === "to address" || c === "email");
+      if (reqIdx !== -1 || toIdx !== -1 || !emailRegex.test(firstRow[emailColIdx] || "")) {
+        if (reqIdx !== -1) dateColIdx = reqIdx;
+        if (toIdx !== -1) emailColIdx = toIdx;
+        startRow = 1;
+      }
+
+      const latestByEmail = new Map();
+      for (let i = startRow; i < lines.length; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const email = (cols[emailColIdx] || "").trim().toLowerCase();
+        const rawDate = (cols[dateColIdx] || "").trim();
+        if (!emailRegex.test(email) || !rawDate) continue;
+        const isoDate = parseOpensDateToIso(rawDate);
+        if (!isoDate) continue;
+        const prev = latestByEmail.get(email);
+        if (!prev || new Date(isoDate).getTime() > new Date(prev).getTime()) {
+          latestByEmail.set(email, isoDate);
+        }
+      }
+
+      const entries = Array.from(latestByEmail.entries()).map(([email, lastActiveAt]) => ({
+        email,
+        lastActiveAt,
+      }));
+      setParsedOpenEntries(entries);
+
+      if (entries.length === 0) {
+        setOpensFeedback({
+          type: "error",
+          message: "No valid email & date rows found in columns B and C of the selected CSV.",
+        });
+      }
+    } catch (err) {
+      console.error("Error reading opens CSV file:", err);
+      setOpensFeedback({ type: "error", message: "Failed to read file. Please select a valid CSV file." });
+    }
+  };
+
+  const handleOpensSubmit = async (e) => {
+    e.preventDefault();
+    if (parsedOpenEntries.length === 0) {
+      setOpensFeedback({ type: "error", message: "No valid entries found in the selected CSV file." });
+      return;
+    }
+
+    try {
+      setSubmittingOpens(true);
+      setOpensFeedback(null);
+      const res = await uploadOpensCsv(parsedOpenEntries);
+      if (res.success) {
+        toast.success(res.message || `Updated last active date for ${res.data?.updatedCount || 0} user(s)`);
+        setOpensFeedback({
+          type: "success",
+          message: res.message || `Updated last active date for ${res.data?.updatedCount || 0} user(s)!`,
+        });
+        setSelectedOpensFile(null);
+        setParsedOpenEntries([]);
+        setRefreshKey((k) => k + 1);
+      } else {
+        setOpensFeedback({ type: "error", message: res.message || "Failed to update last active dates." });
+      }
+    } catch (err) {
+      setOpensFeedback({ type: "error", message: err.message || "Failed to process opens CSV." });
+    } finally {
+      setSubmittingOpens(false);
+    }
+  };
 
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
@@ -217,7 +363,7 @@ const UserManagement = () => {
     }, (searchTerm || cityFilter || industryFilter || interestFilter || religionFilter) ? 500 : 0);
 
     return () => clearTimeout(timer);
-  }, [currentPage, searchTerm, cityFilter, industryFilter, interestFilter, religionFilter]);
+  }, [currentPage, searchTerm, cityFilter, industryFilter, interestFilter, religionFilter, refreshKey]);
 
   const totalPages = pagination.totalPages;
   const totalUsers = pagination.totalItems;
@@ -321,6 +467,31 @@ const UserManagement = () => {
           >
             <Upload size={16} />
             <span>Upload Bounced CSV</span>
+          </button>
+          <button
+            className="add-btn"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              backgroundColor: "#BBF7D0",
+              color: "#14532D",
+              border: "1px solid #86EFAC",
+              padding: "9px 16px",
+              borderRadius: "8px",
+              fontWeight: 600,
+              fontSize: "13px",
+              cursor: "pointer"
+            }}
+            onClick={() => {
+              setShowOpensModal(true);
+              setSelectedOpensFile(null);
+              setParsedOpenEntries([]);
+              setOpensFeedback(null);
+            }}
+          >
+            <Upload size={16} />
+            <span>Upload Opens CSV</span>
           </button>
         </div>
       </div>
@@ -731,6 +902,155 @@ const UserManagement = () => {
                 >
                   <Upload size={14} />
                   {submittingBounce ? "Processing..." : `Unverify ${parsedEmails.length} Email(s)`}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Opens CSV Modal */}
+      {showOpensModal && (
+        <div style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: "rgba(0,0,0,0.5)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 1000,
+          padding: "20px"
+        }}>
+          <div style={{
+            background: "#fff",
+            borderRadius: "12px",
+            width: "100%",
+            maxWidth: "480px",
+            padding: "24px",
+            boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1)"
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div style={{ width: "38px", height: "38px", borderRadius: "10px", background: "#DCFCE7", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Upload size={20} style={{ color: "#166534" }} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: "#09122E" }}>Upload Opens CSV</h3>
+                  <p style={{ margin: 0, fontSize: "12px", color: "#64748B" }}>Update last active date from column B when newer than current active date</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOpensModal(false)}
+                style={{ background: "none", border: "none", cursor: "pointer", padding: "4px" }}
+              >
+                <X size={20} color="#64748B" />
+              </button>
+            </div>
+
+            {opensFeedback && (
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 14px",
+                background: opensFeedback.type === "success" ? "#F0FDF4" : "#FEF2F2",
+                border: opensFeedback.type === "success" ? "1px solid #BBF7D0" : "1px solid #FECACA",
+                borderRadius: 8,
+                color: opensFeedback.type === "success" ? "#166534" : "#DC2626",
+                marginBottom: 16,
+                fontSize: 13
+              }}>
+                {opensFeedback.type === "success" ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+                {opensFeedback.message}
+              </div>
+            )}
+
+            <form onSubmit={handleOpensSubmit}>
+              <div style={{ marginBottom: "20px" }}>
+                <label style={{ fontSize: "13px", fontWeight: "600", color: "#353945", marginBottom: "8px", display: "block" }}>
+                  Select Opens CSV File (Column B: Requested On, Column C: To Address) <span style={{ color: "#EC7523" }}>*</span>
+                </label>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleOpensFileChange}
+                  disabled={submittingOpens}
+                  style={{
+                    width: "100%",
+                    padding: "10px",
+                    border: "1px dashed #CBD5E1",
+                    borderRadius: "8px",
+                    background: "#F8FAFC",
+                    fontSize: "13px",
+                    cursor: "pointer"
+                  }}
+                />
+              </div>
+
+              {selectedOpensFile && (
+                <div style={{
+                  background: "#F1F5F9",
+                  borderRadius: "8px",
+                  padding: "12px 16px",
+                  marginBottom: "20px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between"
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <FileText size={18} color="#475569" />
+                    <div>
+                      <p style={{ margin: 0, fontSize: "13px", fontWeight: 600, color: "#1E293B" }}>{selectedOpensFile.name}</p>
+                      <p style={{ margin: 0, fontSize: "11px", color: "#64748B" }}>
+                        {parsedOpenEntries.length} unique email{parsedOpenEntries.length !== 1 ? "s" : ""} with valid dates loaded
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowOpensModal(false)}
+                  disabled={submittingOpens}
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    border: "1px solid #DDE2EE",
+                    background: "#fff",
+                    color: "#4B5563",
+                    fontSize: "13px",
+                    fontWeight: "600",
+                    cursor: "pointer"
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingOpens || parsedOpenEntries.length === 0}
+                  style={{
+                    padding: "8px 20px",
+                    borderRadius: "8px",
+                    border: parsedOpenEntries.length === 0 ? "none" : "1px solid #86EFAC",
+                    background: parsedOpenEntries.length === 0 ? "#94A3B8" : "#BBF7D0",
+                    color: parsedOpenEntries.length === 0 ? "#fff" : "#14532D",
+                    fontSize: "13px",
+                    fontWeight: "600",
+                    cursor: (submittingOpens || parsedOpenEntries.length === 0) ? "not-allowed" : "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    opacity: submittingOpens ? 0.7 : 1
+                  }}
+                >
+                  <Upload size={14} />
+                  {submittingOpens ? "Processing..." : `Update ${parsedOpenEntries.length} Email(s)`}
                 </button>
               </div>
             </form>

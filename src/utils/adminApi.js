@@ -124,6 +124,36 @@ export const unverifyBouncedEmails = async (emails) => {
   }
 };
 
+export const uploadOpensCsv = async (entries) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/users/upload-opens-csv`, {
+      method: "POST",
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ entries }),
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error("Unauthorized: Please login again");
+      }
+      if (response.status === 403) {
+        throw new Error("Access denied: Admin only");
+      }
+      const errorData = await response.json();
+      throw new Error(errorData.message || "Failed to process opens CSV");
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("Error uploading opens CSV:", error);
+    throw error;
+  }
+};
+
 export const approveBusiness = async (businessId) => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/admin/businesses/${businessId}/approve`, {
