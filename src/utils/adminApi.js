@@ -3001,6 +3001,19 @@ export const runDailySharePromptsNow = async () => {
   return data;
 };
 
+export const getScheduledMailerTargetCount = async ({ type, onlyActiveUsers, activeDays } = {}) => {
+  const params = new URLSearchParams({ type });
+  if (onlyActiveUsers !== undefined) params.set("onlyActiveUsers", String(onlyActiveUsers));
+  if (activeDays !== undefined) params.set("activeDays", String(activeDays));
+  const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/target-count?${params.toString()}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to fetch target user count");
+  return data;
+};
+
 export const getMailerAnalytics = async ({ type = "ALL", range = "7d" } = {}) => {
   const params = new URLSearchParams({ type, range });
   const response = await fetch(`${API_BASE_URL}/api/admin/scheduled-mailers/analytics?${params.toString()}`, {

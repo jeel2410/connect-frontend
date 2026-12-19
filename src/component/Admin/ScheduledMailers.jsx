@@ -14,7 +14,8 @@ import {
   Zap,
   CheckCheck,
   BarChart3,
-  Gauge
+  Gauge,
+  Users
 } from "lucide-react";
 import {
   getScheduledMailerStats,
@@ -22,7 +23,8 @@ import {
   sendTestScheduledMailer,
   getScheduledMailerSettings,
   updateScheduledMailerSettings,
-  triggerProcessQueue
+  triggerProcessQueue,
+  getScheduledMailerTargetCount
 } from "../../utils/adminApi";
 import { getCookie, getUserProfile } from "../../utils/auth";
 
@@ -92,6 +94,30 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
   const [emailsPerMinuteInput, setEmailsPerMinuteInput] = useState(200);
   const [savingSpeed, setSavingSpeed] = useState(false);
   const [speedFeedback, setSpeedFeedback] = useState({ type: "", message: "" });
+  const [targetCounts, setTargetCounts] = useState({
+    CITY_INDUSTRY_SNAPSHOT: null,
+    OFFER_OF_THE_DAY: null,
+    ASK_SHARE: null
+  });
+  const [loadingCounts, setLoadingCounts] = useState({
+    CITY_INDUSTRY_SNAPSHOT: false,
+    OFFER_OF_THE_DAY: false,
+    ASK_SHARE: false
+  });
+
+  const fetchTargetCountForType = async (type, onlyActiveUsers, activeDays) => {
+    try {
+      setLoadingCounts(prev => ({ ...prev, [type]: true }));
+      const res = await getScheduledMailerTargetCount({ type, onlyActiveUsers, activeDays });
+      if (res.success && typeof res.data?.count === "number") {
+        setTargetCounts(prev => ({ ...prev, [type]: res.data.count }));
+      }
+    } catch (err) {
+      console.error(`Error fetching target count for ${type}:`, err);
+    } finally {
+      setLoadingCounts(prev => ({ ...prev, [type]: false }));
+    }
+  };
 
   const fetchSettings = async () => {
     try {
@@ -133,6 +159,13 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
           CITY_INDUSTRY_SNAPSHOT: response.data.settings.CITY_INDUSTRY_SNAPSHOT?.body || "",
           OFFER_OF_THE_DAY: response.data.settings.OFFER_OF_THE_DAY?.body || "",
           ASK_SHARE: response.data.settings.ASK_SHARE?.body || ""
+        });
+
+        ["CITY_INDUSTRY_SNAPSHOT", "OFFER_OF_THE_DAY", "ASK_SHARE"].forEach((t) => {
+          const cfg = response.data.settings[t] || {};
+          const isOnlyActive = Boolean(cfg.onlyActiveUsers);
+          const days = isOnlyActive && (!cfg.activeDays || cfg.activeDays === "all") ? "30" : (cfg.activeDays || "all");
+          fetchTargetCountForType(t, isOnlyActive, days);
         });
       }
     } catch (err) {
@@ -253,6 +286,7 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
       }));
       const updatedSettings = buildUpdatedTypeSettings(type, patch);
       await updateScheduledMailerSettings(updatedSettings);
+      fetchTargetCountForType(type, Boolean(patch.onlyActiveUsers), patch.activeDays);
       setSaveFeedback({ type: "success", message: successMsg, cardType: type });
       setTimeout(() => {
         setSaveFeedback({ type: "", message: "", cardType: "" });
@@ -269,7 +303,14 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
 
   const renderActiveUsersFilter = (type) => {
     const onlyActive = Boolean(settings[type]?.onlyActiveUsers);
-    const activeDays = settings[type]?.activeDays || "all";
+    const rawActiveDays = settings[type]?.activeDays || "all";
+    const activeDays = onlyActive && rawActiveDays === "all" ? "30" : rawActiveDays;
+    const dropdownOptions = onlyActive
+      ? ACTIVE_DAYS_OPTIONS.filter((opt) => opt.value !== "all")
+      : ACTIVE_DAYS_OPTIONS;
+    const countVal = targetCounts[type];
+    const isCountLoading = Boolean(loadingCounts[type]);
+
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -278,13 +319,17 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
             <input
               type="checkbox"
               checked={onlyActive}
-              onChange={(e) =>
+              onChange={(e) => {
+                const nextOnlyActive = e.target.checked;
+                const nextActiveDays = nextOnlyActive
+                  ? (rawActiveDays === "all" ? "30" : rawActiveDays)
+                  : rawActiveDays;
                 handleActiveUsersSettingChange(
                   type,
-                  { onlyActiveUsers: e.target.checked, activeDays },
-                  `${formatType(type)}: Only active users ${e.target.checked ? "enabled" : "disabled"}.`
-                )
-              }
+                  { onlyActiveUsers: nextOnlyActive, activeDays: nextActiveDays },
+                  `${formatType(type)}: Only active users ${nextOnlyActive ? "enabled" : "disabled"}.`
+                );
+              }}
               style={{ opacity: 0, width: 0, height: 0 }}
             />
             <span className="slider round" style={{ position: "absolute", cursor: "pointer", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: onlyActive ? "#EA650A" : "#ccc", transition: ".4s", borderRadius: "20px" }}>
@@ -316,10 +361,29 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
             cursor: onlyActive ? "pointer" : "not-allowed",
           }}
         >
-          {ACTIVE_DAYS_OPTIONS.map((opt) => (
+          {dropdownOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </select>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            backgroundColor: onlyActive ? "#FFF7ED" : "#F8FAFC",
+            border: `1px solid ${onlyActive ? "#FED7AA" : "#E2E8F0"}`,
+            borderRadius: "8px",
+            padding: "7px 10px",
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: "600", color: onlyActive ? "#9A3412" : "#475569" }}>
+            <Users size={14} />
+            {onlyActive ? "Active Users" : "Target Users (All)"}
+          </span>
+          <span style={{ fontSize: "13px", fontWeight: "700", color: "#0F172A" }}>
+            {isCountLoading ? "..." : (countVal !== null ? countVal.toLocaleString() : "—")}
+          </span>
+        </div>
       </div>
     );
   };

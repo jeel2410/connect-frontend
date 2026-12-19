@@ -67,7 +67,7 @@ function formatCompactCount(val) {
 
 const MailerAnalytics = ({ onBack }) => {
   const [mailerType, setMailerType] = useState("CITY_INDUSTRY_SNAPSHOT");
-  const [dateRange, setDateRange] = useState("7d");
+  const [dateRange, setDateRange] = useState("today");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
