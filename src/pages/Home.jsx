@@ -6,6 +6,7 @@ import "../../src/styles/style.css";
 import Footer from "../component/Footer";
 import { useNavigate } from "react-router-dom";
 import Usercard from "../component/Usercard";
+import AskAiSection from "../component/AskAiSection";
 import { getCookie, setCookie } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
 import FilterModal from "../component/FilterModal";
@@ -43,7 +44,14 @@ export default function Home() {
   const [businessCategories, setBusinessCategories] = useState([]);
   const [selectedBusinessCategory, setSelectedBusinessCategory] = useState("");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [aiMatchesOnly, setAiMatchesOnly] = useState(false);
+  const [askAiQuery, setAskAiQuery] = useState("");
+  const [askAiPeople, setAskAiPeople] = useState([]);
+  const [askAiBusinesses, setAskAiBusinesses] = useState([]);
+  const [askAiRecentRequests, setAskAiRecentRequests] = useState([]);
+  const [askAiActiveRecentQuery, setAskAiActiveRecentQuery] = useState("");
+  const [askAiSubTab, setAskAiSubTab] = useState("People");
+  const [askAiLoading, setAskAiLoading] = useState(false);
+  const [askAiAutoConnect, setAskAiAutoConnect] = useState(false);
   const [filters, setFilters] = useState({
     ageMin: null,
     ageMax: null,
@@ -102,6 +110,155 @@ export default function Home() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  const fetchAskAiRecentRequests = async () => {
+    try {
+      const token = getCookie("authToken");
+      if (!token) return;
+      const response = await fetch(`${API_BASE_URL}/api/feed/ask-ai/recent`, {
+        method: "GET",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+      if (response.ok) {
+        const result = await response.json();
+        if (result.success && Array.isArray(result.data?.requests)) {
+          setAskAiRecentRequests(result.data.requests);
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching recent Ask AI requests:", err);
+    }
+  };
+
+  const fetchAskAiResults = async (queryText = "", { saveHistory = true } = {}) => {
+    try {
+      setAskAiLoading(true);
+      const token = getCookie("authToken");
+      if (!token) return;
+
+      const trimmed = (queryText || "").trim();
+      setAskAiActiveRecentQuery(trimmed);
+
+      const response = await fetch(`${API_BASE_URL}/api/feed/ask-ai`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ query: trimmed, saveHistory }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch Ask AI matches");
+      }
+
+      const result = await response.json();
+      if (result.success && result.data) {
+        const peopleList = result.data.people || [];
+        const bizList = result.data.businesses || [];
+        setAskAiPeople(peopleList);
+        setAskAiBusinesses(bizList);
+        setAskAiAutoConnect(Boolean(result.data.autoConnect));
+
+        const newlyConnected = result.data.connectedIds || [];
+        const newlyPending = result.data.pendingIds || [];
+
+        const combined = [...peopleList, ...bizList];
+        setLikedProfiles(prev => {
+          const next = new Set(prev);
+          combined.forEach(p => { if (p.isLiked) next.add(String(p._id || p.id)); });
+          return next;
+        });
+        setConnectedProfiles(prev => {
+          const next = new Set(prev);
+          combined.forEach(p => { if (p.alreadyConnect) next.add(String(p._id || p.id)); });
+          newlyConnected.forEach(id => next.add(String(id)));
+          return next;
+        });
+        setPendingProfiles(prev => {
+          const next = new Set(prev);
+          combined.forEach(p => {
+            if (p.sendRequest || (p.isConnected && !p.alreadyConnect)) {
+              next.add(String(p._id || p.id));
+            }
+          });
+          newlyPending.forEach(id => next.add(String(id)));
+          return next;
+        });
+
+        if (result.data.newlyConnectedCount > 0) {
+          toast.success(`Auto-connected with ${result.data.newlyConnectedCount} matching profile(s)`);
+        }
+
+        if (trimmed && saveHistory) {
+          fetchAskAiRecentRequests();
+        }
+      }
+    } catch (err) {
+      console.error("Error running Ask AI search:", err);
+      toast.error("Failed to run Ask AI search");
+    } finally {
+      setAskAiLoading(false);
+    }
+  };
+
+  const handleToggleAskAiAutoConnect = async (nextEnabled) => {
+    const targetQuery = (askAiActiveRecentQuery || askAiQuery || "").trim();
+    if (!targetQuery) {
+      toast.info("Please enter or select a search query first to enable Auto Connect");
+      return;
+    }
+
+    const prevValue = askAiAutoConnect;
+    setAskAiAutoConnect(nextEnabled);
+
+    try {
+      const token = getCookie("authToken");
+      if (!token) return;
+
+      const response = await fetch(`${API_BASE_URL}/api/feed/ask-ai/auto-connect`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ query: targetQuery, autoConnect: nextEnabled }),
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Failed to update Auto Connect");
+      }
+
+      const newlyConnected = result.data?.connectedIds || [];
+      const newlyPending = result.data?.pendingIds || [];
+
+      if (newlyConnected.length > 0) {
+        setConnectedProfiles(prev => {
+          const next = new Set(prev);
+          newlyConnected.forEach(id => next.add(String(id)));
+          return next;
+        });
+      }
+      if (newlyPending.length > 0) {
+        setPendingProfiles(prev => {
+          const next = new Set(prev);
+          newlyPending.forEach(id => next.add(String(id)));
+          return next;
+        });
+      }
+
+      fetchAskAiRecentRequests();
+      toast.success(result.message || (nextEnabled ? "Auto Connect enabled" : "Auto Connect disabled"));
+    } catch (err) {
+      console.error("Error toggling Auto Connect:", err);
+      setAskAiAutoConnect(prevValue);
+      toast.error(err.message || "Failed to update Auto Connect");
+    }
+  };
 
   // Function to fetch feed data (batch size: 50)
   const fetchFeedData = async (pageToFetch = 1, append = false) => {
@@ -162,14 +319,15 @@ export default function Home() {
         feedSeedRef.current = currentSeed;
       }
 
-      const PAGE_LIMIT = 50;
+      const isAskAiTab = activeTab === "Ask AI";
+      const PAGE_LIMIT = isAskAiTab ? 10 : 50;
       const queryParams = new URLSearchParams();
       queryParams.append("page", pageToFetch.toString());
       queryParams.append("limit", PAGE_LIMIT.toString());
       if (currentSeed) {
         queryParams.append("seed", currentSeed);
       }
-      if (aiMatchesOnly) {
+      if (isAskAiTab) {
         queryParams.append("aiMatches", "true");
       }
 
@@ -484,7 +642,14 @@ export default function Home() {
           }
         }
 
-        await fetchFeedData();
+        if (activeTab === "Ask AI") {
+          await Promise.all([
+            fetchAskAiResults(askAiQuery, { saveHistory: false }),
+            fetchAskAiRecentRequests(),
+          ]);
+        } else {
+          await fetchFeedData();
+        }
       } catch (error) {
         console.error("Error fetching user profile or feed data:", error);
       }
@@ -492,7 +657,7 @@ export default function Home() {
 
     fetchUserProfileAndFeed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, isSearchActive, searchQuery, activeTab, selectedBusinessCategory, verifiedOnly, aiMatchesOnly]);
+  }, [filters, isSearchActive, searchQuery, activeTab, selectedBusinessCategory, verifiedOnly]);
 
   // Debounced search
   useEffect(() => {
@@ -658,9 +823,34 @@ export default function Home() {
               >
                 Businesses
               </button>
+              <button
+                onClick={() => {
+                  setActiveTab("Ask AI");
+                  setFeedData([]);
+                  setPage(1);
+                  setHasMore(false);
+                }}
+                style={{
+                  padding: "6px 16px",
+                  borderRadius: "6px",
+                  border: "none",
+                  cursor: "pointer",
+                  fontWeight: "600",
+                  fontSize: "14px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  backgroundColor: activeTab === "Ask AI" ? "#EA650A" : "transparent",
+                  color: activeTab === "Ask AI" ? "#fff" : "#4b5563",
+                  transition: "all 0.2s"
+                }}
+              >
+                <span>✨ Ask AI</span>
+              </button>
             </div>
           </div>
-          <div className="home-search-controls">
+          {activeTab !== "Ask AI" && (
+            <div className="home-search-controls">
             <div className="home-search-filter-row">
               <div className="home-search-input-wrapper">
                 <img
@@ -795,25 +985,8 @@ export default function Home() {
                 </button>
               )}
             </div>
-
-            <div className="home-ai-matches-wrapper">
-              <input
-                type="checkbox"
-                id="aiMatchesOnly"
-                checked={aiMatchesOnly}
-                onChange={(e) => {
-                  setAiMatchesOnly(e.target.checked);
-                  setFeedData([]);
-                  setPage(1);
-                  setHasMore(true);
-                }}
-                style={{ width: "18px", height: "18px", accentColor: "#EA650A", cursor: "pointer" }}
-              />
-              <label htmlFor="aiMatchesOnly" style={{ fontSize: "14px", fontWeight: "600", color: "#4b5563", cursor: "pointer", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "4px" }}>
-                <span>✨ AI Matches</span>
-              </label>
-            </div>
           </div>
+          )}
         </div>
 
         {activeTab === "Businesses" && (
@@ -855,21 +1028,46 @@ export default function Home() {
             </div>
           </div>
         )}
-        <Usercard
-          feedData={feedData}
-          loading={loadingFeed}
-          onLike={handleLike}
-          onConnect={handleConnect}
-          onSkip={handleSkip}
-          likedProfiles={likedProfiles}
-          connectedProfiles={connectedProfiles}
-          pendingProfiles={pendingProfiles}
-          isBusiness={activeTab === "Businesses"}
-        ></Usercard>
-        {loadingMore && (
-          <div style={{ textAlign: "center", padding: "20px 0", color: "#EA650A", fontWeight: "600", fontSize: "14px" }}>
-            Loading more profiles...
-          </div>
+        {activeTab === "Ask AI" ? (
+          <AskAiSection
+            query={askAiQuery}
+            onQueryChange={setAskAiQuery}
+            onSearch={fetchAskAiResults}
+            loading={askAiLoading}
+            people={askAiPeople}
+            businesses={askAiBusinesses}
+            recentRequests={askAiRecentRequests}
+            activeRecentQuery={askAiActiveRecentQuery}
+            subTab={askAiSubTab}
+            onSubTabChange={setAskAiSubTab}
+            autoConnect={askAiAutoConnect}
+            onToggleAutoConnect={handleToggleAskAiAutoConnect}
+            onLike={handleLike}
+            onConnect={handleConnect}
+            onSkip={handleSkip}
+            likedProfiles={likedProfiles}
+            connectedProfiles={connectedProfiles}
+            pendingProfiles={pendingProfiles}
+          />
+        ) : (
+          <>
+            <Usercard
+              feedData={feedData}
+              loading={loadingFeed}
+              onLike={handleLike}
+              onConnect={handleConnect}
+              onSkip={handleSkip}
+              likedProfiles={likedProfiles}
+              connectedProfiles={connectedProfiles}
+              pendingProfiles={pendingProfiles}
+              isBusiness={activeTab === "Businesses"}
+            ></Usercard>
+            {loadingMore && (
+              <div style={{ textAlign: "center", padding: "20px 0", color: "#EA650A", fontWeight: "600", fontSize: "14px" }}>
+                Loading more profiles...
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -1070,6 +1268,7 @@ export default function Home() {
               </a>
             </div>
           </div>
+          )}
         </div>
       )}
     </div>

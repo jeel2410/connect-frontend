@@ -69,6 +69,8 @@ export default function EditProfile() {
   const [industry, setIndustry] = useState("");
   const [company, setCompany] = useState("");
   const [position, setPosition] = useState("");
+  const [aboutMe, setAboutMe] = useState("");
+  const [generatingAboutMe, setGeneratingAboutMe] = useState(false);
   const [industriesList, setIndustriesList] = useState([]);
   const [companiesList, setCompaniesList] = useState([]);
   const [loadingIndustries, setLoadingIndustries] = useState(false);
@@ -239,6 +241,7 @@ export default function EditProfile() {
           setIndustry(""); // Will be set after industries list loads
           setCompany(""); // Will be set after companies list loads
           setPosition(profile.position || "");
+          setAboutMe(profile.aboutMe || "");
           if (profile.profileImage) {
             setProfileImage(profile.profileImage);
           }
@@ -967,6 +970,7 @@ export default function EditProfile() {
         if (industry) formData.append("industry", industry);
         if (company) formData.append("company", company);
         if (position) formData.append("position", position);
+        formData.append("aboutMe", aboutMe || "");
         formData.append("fastConnect", data.fastConnect ? "true" : "false");
         formData.append("isPrivateProfile", data.isPrivateProfile ? "true" : "false");
       }
@@ -2460,6 +2464,96 @@ export default function EditProfile() {
                     </span>
                   </div>
                 )}
+
+                <div
+                  className="edit-profile-field-inline"
+                  style={{ gridColumn: "1 / -1", padding: "14px 20px" }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "4px" }}>
+                    <label style={{ margin: 0 }}>About Me</label>
+                    <button
+                      type="button"
+                      disabled={generatingAboutMe}
+                      onClick={async () => {
+                        try {
+                          setGeneratingAboutMe(true);
+                          const token = getCookie("authToken");
+                          if (!token) return;
+                          const response = await fetch(`${API_BASE_URL}/api/user/generate-about-me`, {
+                            method: "POST",
+                            headers: {
+                              "Authorization": `Bearer ${token}`,
+                              "Content-Type": "application/json",
+                            },
+                            body: JSON.stringify({
+                              fullName: data.fullName,
+                              city: data.city,
+                              industry,
+                              company,
+                              position,
+                              skills,
+                              interests,
+                              habits,
+                            }),
+                          });
+                          const resJson = await response.json();
+                          if (response.ok && resJson.success && resJson.data?.aboutMe) {
+                            setAboutMe(resJson.data.aboutMe);
+                          } else {
+                            setError(resJson.message || "Failed to generate About Me");
+                          }
+                        } catch (err) {
+                          console.error("Error generating About Me:", err);
+                          setError("Failed to generate About Me with AI");
+                        } finally {
+                          setGeneratingAboutMe(false);
+                        }
+                      }}
+                      style={{
+                        padding: "6px 14px",
+                        borderRadius: "9999px",
+                        border: "1px solid #EA650A",
+                        backgroundColor: "#FFF7ED",
+                        color: "#EA650A",
+                        fontSize: "12.5px",
+                        fontWeight: "600",
+                        cursor: generatingAboutMe ? "not-allowed" : "pointer",
+                        opacity: generatingAboutMe ? 0.7 : 1,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                    >
+                      <span>✨</span>
+                      <span>{generatingAboutMe ? "Generating..." : "Generate with AI"}</span>
+                    </button>
+                  </div>
+                  <textarea
+                    value={aboutMe}
+                    onChange={(e) => setAboutMe(e.target.value.slice(0, 600))}
+                    placeholder="Write a short bio about yourself, your experience, and what you're looking for — or click 'Generate with AI'..."
+                    rows={3}
+                    maxLength={600}
+                    style={{
+                      width: "100%",
+                      border: "none",
+                      borderTop: "1px solid #F0F0F4",
+                      paddingTop: "10px",
+                      fontSize: "15px",
+                      lineHeight: "1.6",
+                      color: "#081332",
+                      fontWeight: "500",
+                      resize: "vertical",
+                      boxSizing: "border-box",
+                      outline: "none",
+                      background: "transparent",
+                      fontFamily: "'Inter', sans-serif",
+                    }}
+                  />
+                  <div style={{ textAlign: "right", fontSize: "11.5px", color: "#94A3B8", marginTop: "2px" }}>
+                    {aboutMe.length}/600
+                  </div>
+                </div>
               </div>
 
             </div>

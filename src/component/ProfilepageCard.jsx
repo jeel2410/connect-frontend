@@ -421,6 +421,44 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
               </>
             ) : (
               <>
+                {profileData.aboutMe && profileData.aboutMe.trim() !== "" && (
+                  <div
+                    style={{
+                      backgroundColor: "#FFF9F2",
+                      border: "1px solid #FED7AA",
+                      borderRadius: "12px",
+                      padding: "16px 20px",
+                      marginBottom: "22px",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
+                      <span
+                        style={{
+                          width: "24px",
+                          height: "24px",
+                          borderRadius: "50%",
+                          border: "1.5px solid #EA650A",
+                          color: "#EA650A",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "13px",
+                          fontWeight: "700",
+                          flexShrink: 0,
+                        }}
+                      >
+                        👤
+                      </span>
+                      <h4 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: "#0F172A" }}>
+                        About Me
+                      </h4>
+                    </div>
+                    <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.65", color: "#334155", whiteSpace: "pre-line" }}>
+                      {profileData.aboutMe}
+                    </p>
+                  </div>
+                )}
+
                 <h3>More Information</h3>
 
                 {interests.length > 0 && (

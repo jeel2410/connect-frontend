@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getAvatar, resolveImageUrl } from "../utils/avatarHelper";
 import close from "../../src/assets/image/close.png";
@@ -39,6 +39,7 @@ export default function Usercard({
   isBusiness = false,
 }) {
   const navigate = useNavigate();
+  const [openMatchInfoId, setOpenMatchInfoId] = useState(null);
 
   // Map feed data to profile format
   const profiles =
@@ -64,6 +65,7 @@ export default function Usercard({
             sendRequest: item.sendRequest || false,
             isLiked: item.isLiked || false,
             isConnected: item.isConnected || false,
+            aiMatchReasons: Array.isArray(item.aiMatchReasons) ? item.aiMatchReasons : [],
           };
         }
 
@@ -84,6 +86,7 @@ export default function Usercard({
           sendRequest: item.sendRequest || false,
           isLiked: item.isLiked || false,
           isConnected: item.isConnected || false,
+          aiMatchReasons: Array.isArray(item.aiMatchReasons) ? item.aiMatchReasons : [],
         };
       })
       : [];
@@ -167,9 +170,76 @@ export default function Usercard({
             <div
               key={profile.id}
               className="profile-card"
-              style={{ cursor: "pointer" }}
+              style={{ cursor: "pointer", position: "relative" }}
               onClick={() => handleProfileClick(profile.userId)}
             >
+              {profile.aiMatchReasons && profile.aiMatchReasons.length > 0 && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ position: "absolute", top: "10px", right: "10px", zIndex: 5 }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenMatchInfoId(openMatchInfoId === profile.id ? null : profile.id)}
+                    title="Why this match?"
+                    style={{
+                      width: "24px",
+                      height: "24px",
+                      borderRadius: "50%",
+                      border: "1.5px solid #EA650A",
+                      background: "#FFF7ED",
+                      color: "#EA650A",
+                      fontWeight: "700",
+                      fontSize: "12px",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 0,
+                    }}
+                  >
+                    i
+                  </button>
+                  {openMatchInfoId === profile.id && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "30px",
+                        right: 0,
+                        width: "215px",
+                        background: "#FFFBF2",
+                        border: "1px solid #FDE68A",
+                        borderRadius: "12px",
+                        boxShadow: "0 10px 25px rgba(15, 23, 42, 0.14)",
+                        padding: "12px",
+                        textAlign: "left",
+                        zIndex: 20,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
+                        <span style={{ fontSize: "12.5px", fontWeight: "700", color: "#0F172A" }}>
+                          ✨ Why this match?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setOpenMatchInfoId(null)}
+                          style={{ border: "none", background: "transparent", cursor: "pointer", color: "#64748B", fontSize: "14px", padding: 0, lineHeight: 1 }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
+                        {profile.aiMatchReasons.map((reason, idx) => (
+                          <li key={idx} style={{ display: "flex", alignItems: "flex-start", gap: "6px", fontSize: "11.5px", color: "#334155", lineHeight: 1.35 }}>
+                            <span style={{ color: "#16A34A", fontWeight: "700", flexShrink: 0 }}>✓</span>
+                            <span>{reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="profile-image-wrapper">
                 <img
                   src={profile.image}

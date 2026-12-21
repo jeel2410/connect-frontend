@@ -126,28 +126,55 @@ export const unverifyBouncedEmails = async (emails) => {
 
 export const uploadOpensCsv = async (entries) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/users/upload-opens-csv`, {
-      method: "POST",
-      headers: {
-        ...getAuthHeaders(),
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ entries }),
-    });
+    const CHUNK_SIZE = 1000;
+    let totalUpdated = 0;
+    let totalAlreadyNewer = 0;
+    let totalNotFound = 0;
 
-    if (!response.ok) {
-      if (response.status === 401) {
-        throw new Error("Unauthorized: Please login again");
+    for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
+      const chunk = entries.slice(i, i + CHUNK_SIZE);
+      const response = await fetch(`${API_BASE_URL}/api/admin/users/upload-opens-csv`, {
+        method: "POST",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ entries: chunk }),
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error("Unauthorized: Please login again");
+        }
+        if (response.status === 403) {
+          throw new Error("Access denied: Admin only");
+        }
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Failed to process opens CSV (HTTP ${response.status})`);
       }
-      if (response.status === 403) {
-        throw new Error("Access denied: Admin only");
+
+      const resJson = await response.json();
+      if (resJson.data) {
+        totalUpdated += resJson.data.updatedCount || 0;
+        totalAlreadyNewer += resJson.data.alreadyNewerOrEqualCount || 0;
+        totalNotFound += resJson.data.notFoundCount || 0;
       }
-      const errorData = await response.json();
-      throw new Error(errorData.message || "Failed to process opens CSV");
     }
 
-    const data = await response.json();
-    return data;
+    const parts = [];
+    if (totalUpdated > 0) parts.push(`Updated last active date for ${totalUpdated} user(s)`);
+    if (totalAlreadyNewer > 0) parts.push(`${totalAlreadyNewer} already had a newer or equal active date`);
+    if (totalNotFound > 0) parts.push(`${totalNotFound} not registered in database`);
+
+    return {
+      success: true,
+      data: {
+        updatedCount: totalUpdated,
+        alreadyNewerOrEqualCount: totalAlreadyNewer,
+        notFoundCount: totalNotFound,
+      },
+      message: parts.length > 0 ? parts.join(", ") + "." : "No valid entries processed.",
+    };
   } catch (error) {
     console.error("Error uploading opens CSV:", error);
     throw error;
