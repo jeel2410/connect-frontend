@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import Header from "../component/Header";
 import "../../src/styles/style.css";
 import Footer from "../component/Footer";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import Usercard from "../component/Usercard";
 import AskAiSection from "../component/AskAiSection";
 import { getCookie, setCookie } from "../utils/auth";
@@ -16,6 +16,7 @@ import { resolveImageUrl } from "../utils/avatarHelper";
 
 export default function Home() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [feedData, setFeedData] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(false);
   const [page, setPage] = useState(1);
@@ -40,7 +41,17 @@ export default function Home() {
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [popupOffer, setPopupOffer] = useState(null);
   const [showOfferPopup, setShowOfferPopup] = useState(false);
-  const [activeTab, setActiveTab] = useState("People");
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("tab") === "ask-ai" ? "Ask AI" : "People";
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("tab") === "ask-ai") {
+      setActiveTab("Ask AI");
+    }
+  }, [location.search]);
   const [businessCategories, setBusinessCategories] = useState([]);
   const [selectedBusinessCategory, setSelectedBusinessCategory] = useState("");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -320,7 +331,7 @@ export default function Home() {
       }
 
       const isAskAiTab = activeTab === "Ask AI";
-      const PAGE_LIMIT = isAskAiTab ? 10 : 50;
+      const PAGE_LIMIT = isAskAiTab ? 12 : 50;
       const queryParams = new URLSearchParams();
       queryParams.append("page", pageToFetch.toString());
       queryParams.append("limit", PAGE_LIMIT.toString());

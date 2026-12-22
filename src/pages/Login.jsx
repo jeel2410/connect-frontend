@@ -81,7 +81,7 @@ const Login = () => {
           // Handle redirect based on profile status
           const pendingRedirect = peekLoginRedirect(location.state?.from, location.search);
           if (shouldBeComplete) {
-            const targetUrl = consumeLoginRedirect(location.state?.from, "/", location.search);
+            const targetUrl = consumeLoginRedirect(location.state?.from, "/?tab=ask-ai", location.search);
             setSuccess("Login successful! Redirecting...");
             setTimeout(() => {
               navigate(targetUrl, { replace: true });
@@ -163,7 +163,7 @@ const Login = () => {
           // Handle redirect based on profile status
           const pendingRedirect = peekLoginRedirect(location.state?.from, location.search);
           if (shouldBeComplete) {
-            const targetUrl = consumeLoginRedirect(location.state?.from, "/", location.search);
+            const targetUrl = consumeLoginRedirect(location.state?.from, "/?tab=ask-ai", location.search);
             setSuccess("Login successful! Redirecting...");
             setTimeout(() => {
               navigate(targetUrl, { replace: true });

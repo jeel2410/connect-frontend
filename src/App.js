@@ -60,7 +60,7 @@ const RootRoute = () => {
 
   // If landing on /login while authenticated with a pending target URL, go there
   if (location.pathname.toLowerCase() === "/login") {
-    const targetUrl = consumeLoginRedirect(location.state?.from, "/", location.search);
+    const targetUrl = consumeLoginRedirect(location.state?.from, "/?tab=ask-ai", location.search);
     return <Navigate to={targetUrl} replace />;
   }
 

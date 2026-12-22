@@ -138,7 +138,7 @@ const OtpVerification = () => {
           if (shouldBeComplete) {
             // Completed Basic Profile or full profile - redirect to originally clicked URL or home
             setSuccess("Login successful! Redirecting...");
-            const returnUrl = consumeLoginRedirect(location.state?.from, "/");
+            const returnUrl = consumeLoginRedirect(location.state?.from, "/?tab=ask-ai");
             setTimeout(() => {
               navigate(returnUrl, { replace: true });
             }, 1000);
