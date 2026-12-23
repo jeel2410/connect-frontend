@@ -13,7 +13,10 @@ import {
   getTargetedEmailUserCount,
   getIncompleteProfileEmailCount,
   sendIncompleteProfileEmailBroadcast,
-  sendTestIncompleteProfileEmail
+  sendTestIncompleteProfileEmail,
+  getCompletedProfileEmailCount,
+  sendCompletedProfileEmailBroadcast,
+  sendTestCompletedProfileEmail
 } from "../../utils/adminApi";
 import { getCookie, getUserProfile } from "../../utils/auth";
 import API_BASE_URL from "../../utils/config";
@@ -416,6 +419,7 @@ function PushSection() {
 
 function OfferEmailSection() {
   const [formData, setFormData] = useState({ days: "all", title: "", description: "" });
+  const [useTemplate, setUseTemplate] = useState(true);
   const [userCount, setUserCount] = useState(0);
   const [loadingCount, setLoadingCount] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -445,7 +449,8 @@ function OfferEmailSection() {
       const response = await sendTestOfferEmail({
         email: testEmail.trim(),
         title: formData.title.trim(),
-        description: formData.description.trim()
+        description: formData.description.trim(),
+        useTemplate
       });
       if (response.success) {
         setTestFeedback({ type: "success", message: "Test mail sent successfully to " + testEmail });
@@ -495,7 +500,8 @@ function OfferEmailSection() {
       const response = await broadcastOfferEmail({
         title: formData.title.trim(),
         description: formData.description.trim(),
-        days: formData.days
+        days: formData.days,
+        useTemplate
       });
       if (response.success) {
         const { sent = 0, skipped = 0 } = response.data || {};
@@ -622,6 +628,30 @@ function OfferEmailSection() {
             disabled={submitting}
             style={{ resize: "vertical" }}
           />
+        </div>
+
+        <div style={{ marginBottom: 18 }}>
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: "#1E293B",
+              cursor: submitting ? "not-allowed" : "pointer",
+              userSelect: "none",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={useTemplate}
+              onChange={(e) => setUseTemplate(e.target.checked)}
+              disabled={submitting}
+              style={{ width: 16, height: 16, accentColor: "#EA650A", cursor: "pointer" }}
+            />
+            <span>Include Original Connect Template (Header, Branding &amp; Footer)</span>
+          </label>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
@@ -1532,6 +1562,305 @@ function IncompleteProfileEmailSection() {
   );
 }
 
+// ─── Completed Profile Email Section (Auto Connect Template) ──────────────────
+
+const DEFAULT_COMPLETED_PROFILE_SUBJECT = "Hi {name}, turn on Auto Connect to grow your network effortlessly! 🤝";
+const DEFAULT_COMPLETED_PROFILE_BODY = `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">Never miss a relevant connection, {name}! ✨</h2>
+<p style="margin:0 0 18px;color:#495057;font-size:15px;line-height:1.7;">
+  Your Connect India profile is complete — now let our <strong>Ask AI</strong> engine work for you automatically.
+</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;margin-bottom:22px;">
+  <tr>
+    <td style="padding:20px 24px;">
+      <p style="margin:0 0 10px;color:#081332;font-weight:700;font-size:14px;">Why enable Auto Connect with Matches?</p>
+      <ul style="margin:0;padding-left:18px;color:#4b5563;font-size:14px;line-height:1.9;">
+        <li>Search once for the professionals or businesses you want to meet (e.g., <em>"Startup founders in Chennai"</em>).</li>
+        <li>Toggle <strong>Auto Connect with Matches</strong> ON.</li>
+        <li>We automatically send connection requests to current and future matching members for you!</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+<p style="margin:0;color:#495057;font-size:14px;line-height:1.6;">
+  Head over to the <strong>Ask AI</strong> tab today and enable <strong>Auto Connect</strong> in one click.
+</p>`;
+
+function CompletedProfileEmailSection() {
+  const [days, setDays] = useState("all");
+  const [subject, setSubject] = useState(DEFAULT_COMPLETED_PROFILE_SUBJECT);
+  const [htmlContent, setHtmlContent] = useState(DEFAULT_COMPLETED_PROFILE_BODY);
+  const [userCount, setUserCount] = useState(0);
+  const [loadingCount, setLoadingCount] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
+
+  const [showPasscodeModal, setShowPasscodeModal] = useState(false);
+  const [showTestModal, setShowTestModal] = useState(false);
+  const [testEmail, setTestEmail] = useState("");
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testFeedback, setTestFeedback] = useState({ type: "", message: "" });
+
+  useEffect(() => {
+    const fetchCount = async () => {
+      try {
+        setLoadingCount(true);
+        const response = await getCompletedProfileEmailCount(days);
+        if (response.success) {
+          setUserCount(response.data.count);
+        }
+      } catch (err) {
+        console.error("Error fetching completed profile email count:", err);
+      } finally {
+        setLoadingCount(false);
+      }
+    };
+    fetchCount();
+  }, [days]);
+
+  const handleOpenTestModal = () => {
+    if (!subject.trim()) return setError("Please enter an email subject first to send a test mail");
+    if (!htmlContent.trim()) return setError("Please enter the email message content first to send a test mail");
+    setTestEmail(getDefaultTestEmail());
+    setTestFeedback({ type: "", message: "" });
+    setShowTestModal(true);
+  };
+
+  const handleSendTestMail = async (e) => {
+    e.preventDefault();
+    if (!testEmail.trim()) return;
+    try {
+      setSendingTest(true);
+      setTestFeedback({ type: "", message: "" });
+      const response = await sendTestCompletedProfileEmail({
+        email: testEmail.trim(),
+        subject: subject.trim(),
+        htmlContent: htmlContent.trim(),
+      });
+      if (response.success) {
+        setTestFeedback({ type: "success", message: "Test email sent successfully to " + testEmail });
+        setTimeout(() => setShowTestModal(false), 2000);
+      } else {
+        setTestFeedback({ type: "error", message: response.message || "Failed to send test email" });
+      }
+    } catch (err) {
+      setTestFeedback({ type: "error", message: err.message || "Failed to send test email" });
+    } finally {
+      setSendingTest(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!subject.trim()) return setError("Please enter an email subject");
+    if (!htmlContent.trim()) return setError("Please enter the email message content");
+    if (userCount === 0) return setError("No completed profile users match the selected criteria");
+    setShowPasscodeModal(true);
+  };
+
+  const executeSend = async () => {
+    try {
+      setSubmitting(true);
+      setError(null);
+      setSuccessMsg(null);
+      const response = await sendCompletedProfileEmailBroadcast({
+        days,
+        subject: subject.trim(),
+        htmlContent: htmlContent.trim(),
+      });
+      if (response.success) {
+        const { sent = 0, skipped = 0 } = response.data || {};
+        setSuccessMsg(`Completed profile mailer sent to ${sent} user${sent !== 1 ? "s" : ""}${skipped > 0 ? ` (${skipped} skipped)` : ""}.`);
+        setTimeout(() => setSuccessMsg(null), 8000);
+      } else {
+        setError(response.message || "Failed to send completed profile email broadcast");
+      }
+    } catch (err) {
+      setError(err.message || "Failed to send email broadcast. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div style={{ background: "#fff", border: "1px solid #E4E6EB", borderRadius: 14, padding: "28px 32px", marginBottom: 24 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 10, background: "#ECFDF5", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Mail size={18} style={{ color: "#10B981" }} />
+        </div>
+        <div>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#09122E", fontFamily: "Basier Square, sans-serif" }}>
+            Completed Profile Email (Auto Connect)
+          </h3>
+          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>
+            Send email exclusively to users with completed profiles &amp; verified emails (pre-filled with Auto Connect template)
+          </p>
+        </div>
+      </div>
+
+      <div style={{ height: 1, background: "#E4E6EB", margin: "20px 0" }} />
+
+      <StatusBanner error={error} success={successMsg} />
+
+      <form onSubmit={handleSubmit}>
+        <div style={{ display: "flex", gap: 16, marginBottom: 20, flexWrap: "wrap" }}>
+          <div className="form-groups" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}>
+            <label>Active Users Window</label>
+            <select
+              className="form-input"
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              disabled={submitting}
+            >
+              <option value="all">All Completed Profiles (Any time)</option>
+              <option value="7">Active in last 7 days</option>
+              <option value="15">Active in last 15 days</option>
+              <option value="30">Active in last 30 days</option>
+              <option value="45">Active in last 45 days</option>
+            </select>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 180, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
+            <div style={{ background: "#fff", width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
+              <Users size={16} style={{ color: "#10B981" }} />
+            </div>
+            <div>
+              <p style={{ margin: 0, fontSize: 11, color: "#64748B", textTransform: "uppercase", letterSpacing: "0.5px", fontWeight: 600 }}>Target Users</p>
+              <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#0F172A" }}>
+                {loadingCount ? "..." : userCount}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="form-groups">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+            <label style={{ margin: 0 }}>Email Subject <span style={{ color: "#EC7523" }}>*</span></label>
+            <button
+              type="button"
+              onClick={() => {
+                setSubject(DEFAULT_COMPLETED_PROFILE_SUBJECT);
+                setHtmlContent(DEFAULT_COMPLETED_PROFILE_BODY);
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#EA650A",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              Reset to Auto Connect Template
+            </button>
+          </div>
+          <input
+            type="text"
+            className="form-input"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Enter email subject..."
+            disabled={submitting}
+            required
+          />
+          <small style={{ color: "#777E90", fontSize: 12, marginTop: 4, display: "block" }}>
+            You can use <code>{"{name}"}</code> or <code>{"{fullName}"}</code> to personalize the subject.
+          </small>
+        </div>
+
+        <div className="form-groups">
+          <label>Email Content (HTML or Plain Text) <span style={{ color: "#EC7523" }}>*</span></label>
+          <textarea
+            className="form-input"
+            value={htmlContent}
+            onChange={(e) => setHtmlContent(e.target.value)}
+            placeholder="Enter HTML or text message..."
+            disabled={submitting}
+            rows={8}
+            required
+            style={{ fontFamily: "monospace", fontSize: 12.5, lineHeight: 1.5, resize: "vertical" }}
+          />
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleOpenTestModal}
+            disabled={submitting}
+            style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", borderRadius: 10, fontSize: 14, fontWeight: 500, background: "#f8fafc", border: "1px solid #cbd5e1", color: "#334155", cursor: "pointer" }}
+          >
+            <Mail size={16} />
+            Send Test Mail
+          </button>
+
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={submitting || loadingCount || userCount === 0}
+            style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 24px", borderRadius: 10, fontSize: 14, fontWeight: 500, opacity: (submitting || loadingCount || userCount === 0) ? 0.6 : 1 }}
+          >
+            <Send size={16} />
+            {submitting ? "Sending..." : `Send to ${userCount} Completed Profile${userCount !== 1 ? "s" : ""}`}
+          </button>
+        </div>
+      </form>
+
+      {showTestModal && (
+        <div
+          onClick={() => !sendingTest && setShowTestModal(false)}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ background: "#fff", borderRadius: 14, width: "90%", maxWidth: 440, padding: 24, boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+              <h4 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#0F172A" }}>Send Test Completed Profile Email</h4>
+              <button type="button" onClick={() => !sendingTest && setShowTestModal(false)} style={{ border: "none", background: "none", cursor: "pointer", color: "#64748B" }}>
+                <X size={18} />
+              </button>
+            </div>
+            <StatusBanner error={testFeedback.type === "error" ? testFeedback.message : null} success={testFeedback.type === "success" ? testFeedback.message : null} />
+            <form onSubmit={handleSendTestMail}>
+              <div className="form-groups">
+                <label>Test Email Address</label>
+                <input
+                  type="email"
+                  className="form-input"
+                  value={testEmail}
+                  onChange={(e) => setTestEmail(e.target.value)}
+                  placeholder="Enter email address..."
+                  required
+                  disabled={sendingTest}
+                />
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 18 }}>
+                <button type="button" onClick={() => setShowTestModal(false)} disabled={sendingTest} style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={sendingTest} style={{ padding: "8px 18px", borderRadius: 8 }}>
+                  {sendingTest ? "Sending..." : "Send Test"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <PasscodeModal
+        isOpen={showPasscodeModal}
+        onClose={() => setShowPasscodeModal(false)}
+        onConfirm={executeSend}
+        actionTitle="Completed Profile Email (Auto Connect)"
+        requiredPasscode="5533"
+      />
+    </div>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function BroadcastNotification() {
@@ -1544,6 +1873,7 @@ export default function BroadcastNotification() {
       </div>
 
       <div style={{ maxWidth: 720 }}>
+        <CompletedProfileEmailSection />
         <IncompleteProfileEmailSection />
         <GeneralSmsSection />
         <IncompleteProfileSmsSection />

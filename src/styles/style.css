@@ -10064,3 +10064,17 @@ like page */
     mask-image: linear-gradient(to bottom, transparent 0%, black 20%);
   }
 }
+
+/* Ask AI Recent Requests Sidebar */
+.ask-ai-recent-aside {
+  width: 245px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .ask-ai-recent-aside {
+    width: 100%;
+    flex-shrink: 1;
+  }
+}

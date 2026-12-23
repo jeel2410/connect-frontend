@@ -1887,12 +1887,12 @@ export const deleteAllInquiries = async () => {
 };
 
 // Broadcast Offer Email API
-export const broadcastOfferEmail = async ({ title, description, days = 'all' }) => {
+export const broadcastOfferEmail = async ({ title, description, days = 'all', useTemplate = true }) => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-offer`, {
       method: "POST",
       headers: getAuthHeaders(),
-      body: JSON.stringify({ title, description, days }),
+      body: JSON.stringify({ title, description, days, useTemplate }),
     });
     if (!response.ok) {
       const errorData = await response.json();
@@ -2917,6 +2917,68 @@ export const sendTestIncompleteProfileEmail = async (data) => {
     return await response.json();
   } catch (error) {
     console.error("Error sending test incomplete profile email:", error);
+    throw error;
+  }
+};
+
+export const getCompletedProfileEmailCount = async (days = "all") => {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/admin/notifications/broadcast-completed-profile-email-count?days=${encodeURIComponent(days)}`,
+      {
+        method: "GET",
+        headers: getAuthHeaders(),
+      }
+    );
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to fetch completed profile email count");
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Error fetching completed profile email count:", error);
+    throw error;
+  }
+};
+
+export const sendCompletedProfileEmailBroadcast = async (data) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-completed-profile-email`, {
+      method: "POST",
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to send completed profile email broadcast");
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Error sending completed profile email broadcast:", error);
+    throw error;
+  }
+};
+
+export const sendTestCompletedProfileEmail = async (data) => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/test-completed-profile-email`, {
+      method: "POST",
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || "Failed to send test email");
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Error sending test completed profile email:", error);
     throw error;
   }
 };

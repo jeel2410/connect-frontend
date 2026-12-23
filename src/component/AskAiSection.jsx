@@ -49,6 +49,7 @@ export default function AskAiSection({
   pendingProfiles,
 }) {
   const [showAllRecentModal, setShowAllRecentModal] = useState(false);
+  const [showAutoConnectInfo, setShowAutoConnectInfo] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -69,9 +70,8 @@ export default function AskAiSection({
     >
       {/* Left Sidebar: Recent Requests */}
       <aside
+        className="ask-ai-recent-aside"
         style={{
-          width: "245px",
-          flexShrink: 0,
           background: "#FFFFFF",
           border: "1px solid #E2E8F0",
           borderRadius: "16px",
@@ -400,12 +400,63 @@ export default function AskAiSection({
             <span style={{ fontSize: "13px", fontWeight: "600", color: "#0F172A" }}>
               Auto Connect with Matches
             </span>
-            <span
-              title="Automatically send connection requests to your Top Ask AI matches"
-              style={{ display: "inline-flex", color: "#64748B", cursor: "help" }}
-            >
-              <Info size={14} />
-            </span>
+            <div style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+              <button
+                type="button"
+                onClick={() => setShowAutoConnectInfo((prev) => !prev)}
+                aria-label="About Auto Connect with Matches"
+                title="How Auto Connect works"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: "22px",
+                  height: "22px",
+                  padding: 0,
+                  border: "none",
+                  borderRadius: "50%",
+                  background: showAutoConnectInfo ? "#F1F5F9" : "transparent",
+                  color: "#64748B",
+                  cursor: "pointer",
+                }}
+              >
+                <Info size={15} />
+              </button>
+              {showAutoConnectInfo && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "30px",
+                    right: "-46px",
+                    width: "255px",
+                    maxWidth: "82vw",
+                    background: "#FFFFFF",
+                    border: "1px solid #E2E8F0",
+                    borderRadius: "12px",
+                    boxShadow: "0 10px 25px rgba(15, 23, 42, 0.14)",
+                    padding: "12px 14px",
+                    zIndex: 30,
+                    textAlign: "left",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                    <span style={{ fontSize: "12.5px", fontWeight: "700", color: "#0F172A" }}>
+                      Auto Connect with Matches
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAutoConnectInfo(false)}
+                      style={{ border: "none", background: "none", cursor: "pointer", color: "#64748B", fontSize: "15px", padding: 0, lineHeight: 1 }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <p style={{ margin: 0, fontSize: "12px", color: "#475569", lineHeight: 1.5 }}>
+                    When enabled for your search, we automatically send connection requests to current matching profiles and to new members who match this search in the future.
+                  </p>
+                </div>
+              )}
+            </div>
             <label
               style={{
                 position: "relative",
