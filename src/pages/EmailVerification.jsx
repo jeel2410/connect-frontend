@@ -26,9 +26,11 @@ const EmailVerification = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Retrieve phone number from state or localStorage
+  // Retrieve phone number and registration type from state or localStorage
   const phoneNumber =
     location.state?.phoneNumber || localStorage.getItem("phoneNumber") || "";
+  const registrationType =
+    location.state?.registrationType || localStorage.getItem("registrationType") || "";
 
   // Check if user is already authenticated and their verification / basic profile status
   useEffect(() => {
@@ -66,6 +68,7 @@ const EmailVerification = () => {
                 isEmailVerified: true,
                 email: profile?.email || "",
                 from: pendingRedirect,
+                registrationType,
               }
             });
           }
@@ -198,6 +201,7 @@ const EmailVerification = () => {
             email: email.trim().toLowerCase(),
             isEmailVerified: true,
             from: pendingRedirect,
+            registrationType,
           },
         });
       }, 1000);
@@ -335,6 +339,7 @@ const EmailVerification = () => {
               fullName: fullName,
               isEmailVerified: true,
               from: pendingRedirect,
+              registrationType,
             },
           });
         }, 1000);

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { MapPin, MessageCircle } from "lucide-react";
+import { MapPin, MessageCircle, Sparkles, Users, Briefcase, Heart, Target, Compass, Share2, ChevronDown, ChevronUp } from "lucide-react";
 import Header from "../component/Header";
 import Footer from "../component/Footer";
 import Sidebar from "../component/Sidebar";
@@ -57,6 +57,10 @@ const Connection = () => {
   const [newGroupName, setNewGroupName] = useState("");
   const [selectedConnections, setSelectedConnections] = useState([]);
   const [groupSearchTerm, setGroupSearchTerm] = useState("");
+  const [groupModalTab, setGroupModalTab] = useState("smart");
+  const [smartSuggestions, setSmartSuggestions] = useState([]);
+  const [loadingSmartSuggestions, setLoadingSmartSuggestions] = useState(false);
+  const [showAllSmartSuggestions, setShowAllSmartSuggestions] = useState(false);
 
   // Fetch active connections from API
   const fetchActiveConnections = async (search = "") => {
@@ -317,12 +321,41 @@ const Connection = () => {
     }
   };
 
+  const fetchSmartSuggestions = async () => {
+    try {
+      setLoadingSmartSuggestions(true);
+      const token = getCookie("authToken");
+      if (!token) return;
+
+      const response = await fetch(`${API_BASE_URL}/api/connection/groups/smart-suggestions`, {
+        method: "GET",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && Array.isArray(data.data?.suggestions)) {
+          setSmartSuggestions(data.data.suggestions);
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching smart group suggestions:", err);
+    } finally {
+      setLoadingSmartSuggestions(false);
+    }
+  };
+
   const handleOpenCreateModal = () => {
     setEditingGroup(null);
     setNewGroupName("");
     setSelectedConnections([]);
     setGroupSearchTerm("");
+    setGroupModalTab("smart");
+    setShowAllSmartSuggestions(false);
     setIsGroupModalOpen(true);
+    fetchSmartSuggestions();
   };
 
   const handleOpenEditModal = (group) => {
@@ -330,7 +363,10 @@ const Connection = () => {
     setNewGroupName(group.name);
     setSelectedConnections(group.connections.map(c => c._id || c.id || c));
     setGroupSearchTerm("");
+    setGroupModalTab("manual");
+    setShowAllSmartSuggestions(false);
     setIsGroupModalOpen(true);
+    fetchSmartSuggestions();
   };
 
   const handleSaveGroup = async (e) => {
@@ -1117,7 +1153,34 @@ const Connection = () => {
                                 {group.connections?.length || 0} members
                               </span>
                             </div>
-                            <div style={{ display: 'flex', gap: '8px' }}>
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                              <button
+                                onClick={() =>
+                                  navigate("/share", {
+                                    state: {
+                                      openShareForm: true,
+                                      connectionGroupId: group._id,
+                                      connectionGroupName: group.name,
+                                    },
+                                  })
+                                }
+                                style={{
+                                  background: '#FFF7ED',
+                                  border: '1px solid #FED7AA',
+                                  borderRadius: '6px',
+                                  color: '#EA650A',
+                                  fontSize: '12.5px',
+                                  fontWeight: '600',
+                                  cursor: 'pointer',
+                                  padding: '4px 10px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px'
+                                }}
+                              >
+                                <Share2 size={12} />
+                                Share
+                              </button>
                               <button
                                 onClick={() => handleOpenEditModal(group)}
                                 style={{
@@ -1255,7 +1318,7 @@ const Connection = () => {
                         </label>
                         <input
                           type="text"
-                          placeholder="e.g. Football buddies, Coworkers"
+                          placeholder="e.g. Cricket Enthusiasts, Travel Group"
                           value={newGroupName}
                           onChange={(e) => setNewGroupName(e.target.value)}
                           required
@@ -1272,8 +1335,260 @@ const Connection = () => {
                         />
                       </div>
 
-                      {/* Connections Select List */}
-                      <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: '200px' }}>
+                      {/* Smart Suggestions / Select Manually Tabs */}
+                      <div style={{ display: 'flex', borderBottom: '1px solid #E8EDF3', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setGroupModalTab("smart")}
+                          style={{
+                            flex: 1,
+                            padding: '10px 12px',
+                            border: 'none',
+                            borderBottom: groupModalTab === "smart" ? '2.5px solid #EA650A' : '2.5px solid transparent',
+                            background: groupModalTab === "smart" ? '#FFF7ED' : '#F8FAFC',
+                            color: groupModalTab === "smart" ? '#EA650A' : '#334155',
+                            borderRadius: '8px 8px 0 0',
+                            fontSize: '13.5px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <Sparkles size={15} />
+                          Smart Suggestions
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGroupModalTab("manual")}
+                          style={{
+                            flex: 1,
+                            padding: '10px 12px',
+                            border: 'none',
+                            borderBottom: groupModalTab === "manual" ? '2.5px solid #EA650A' : '2.5px solid transparent',
+                            background: groupModalTab === "manual" ? '#FFF7ED' : '#F8FAFC',
+                            color: groupModalTab === "manual" ? '#EA650A' : '#334155',
+                            borderRadius: '8px 8px 0 0',
+                            fontSize: '13.5px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <Users size={15} />
+                          Select Manually ({selectedConnections.length})
+                        </button>
+                      </div>
+
+                      {groupModalTab === "smart" ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: '10px',
+                              padding: '11px 14px',
+                              borderRadius: '10px',
+                              background: '#FFF7ED',
+                              border: '1px solid #FED7AA',
+                              textAlign: 'left'
+                            }}
+                          >
+                            <Sparkles size={18} style={{ color: '#EA650A', flexShrink: 0, marginTop: '2px' }} />
+                            <div>
+                              <div style={{ fontSize: '13px', fontWeight: '700', color: '#09122E' }}>
+                                People with common connections
+                              </div>
+                              <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+                                We found these group recommendations based on shared interests, industry, hobbies and skills (min. 3 members).
+                              </div>
+                            </div>
+                          </div>
+
+                          {loadingSmartSuggestions ? (
+                            <div style={{ textAlign: 'center', padding: '24px', color: '#64748B', fontSize: '13.5px' }}>
+                              Finding smart group suggestions...
+                            </div>
+                          ) : smartSuggestions.length === 0 ? (
+                            <div style={{ textAlign: 'center', padding: '24px 16px', color: '#64748B', fontSize: '13.5px', border: '1px solid #E8EDF3', borderRadius: '10px' }}>
+                              No common groups with 3+ connections found yet. Use <strong>Select Manually</strong> to pick connections.
+                            </div>
+                          ) : (
+                            <>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {(showAllSmartSuggestions ? smartSuggestions : smartSuggestions.slice(0, 4)).map((sug) => {
+                                  const allAdded = sug.memberIds.every((id) => selectedConnections.includes(id));
+                                  const iconBg =
+                                    sug.type === 'interest' ? '#FFF1E6' :
+                                    sug.type === 'industry' ? '#EFF6FF' :
+                                    sug.type === 'hobby' ? '#ECFDF5' : '#FDF2F8';
+                                  const iconColor =
+                                    sug.type === 'interest' ? '#EA650A' :
+                                    sug.type === 'industry' ? '#2563EB' :
+                                    sug.type === 'hobby' ? '#059669' : '#DB2777';
+                                  const TypeIcon =
+                                    sug.type === 'interest' ? Heart :
+                                    sug.type === 'industry' ? Briefcase :
+                                    sug.type === 'hobby' ? Compass : Target;
+
+                                  return (
+                                    <div
+                                      key={sug.id}
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '10px',
+                                        padding: '10px 12px',
+                                        borderRadius: '12px',
+                                        border: '1px solid #E2E8F0',
+                                        background: '#FFFFFF',
+                                      }}
+                                    >
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                                        <div
+                                          style={{
+                                            width: '38px',
+                                            height: '38px',
+                                            borderRadius: '10px',
+                                            background: iconBg,
+                                            color: iconColor,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            flexShrink: 0,
+                                          }}
+                                        >
+                                          <TypeIcon size={18} />
+                                        </div>
+                                        <div style={{ minWidth: 0, textAlign: 'left' }}>
+                                          <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#09122E', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            {sug.title}
+                                          </div>
+                                          <div style={{ fontSize: '11.5px', color: '#64748B' }}>
+                                            {sug.category}
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                                          {sug.members.slice(0, 3).map((m, idx) => {
+                                            const img = getProfileImage(m);
+                                            return (
+                                              <img
+                                                key={m._id}
+                                                src={img}
+                                                alt={m.fullName}
+                                                title={m.fullName}
+                                                style={{
+                                                  width: '24px',
+                                                  height: '24px',
+                                                  borderRadius: '50%',
+                                                  objectFit: 'cover',
+                                                  border: '2px solid #FFFFFF',
+                                                  marginLeft: idx === 0 ? 0 : '-6px',
+                                                }}
+                                              />
+                                            );
+                                          })}
+                                          {sug.count > 3 && (
+                                            <span
+                                              style={{
+                                                width: '24px',
+                                                height: '24px',
+                                                borderRadius: '50%',
+                                                background: '#F1F5F9',
+                                                border: '2px solid #FFFFFF',
+                                                marginLeft: '-6px',
+                                                fontSize: '10px',
+                                                fontWeight: '700',
+                                                color: '#334155',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                              }}
+                                            >
+                                              +{sug.count - 3}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <span style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>
+                                          {sug.count} connections
+                                        </span>
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSelectedConnections((prev) => {
+                                            const next = new Set(prev);
+                                            if (allAdded) {
+                                              sug.memberIds.forEach((id) => next.delete(id));
+                                            } else {
+                                              sug.memberIds.forEach((id) => next.add(id));
+                                            }
+                                            return Array.from(next);
+                                          });
+                                          if (!newGroupName.trim() && !allAdded) {
+                                            setNewGroupName(sug.title);
+                                          }
+                                        }}
+                                        style={{
+                                          padding: '6px 12px',
+                                          borderRadius: '8px',
+                                          border: '1px solid #EA650A',
+                                          background: allAdded ? '#EA650A' : '#FFFFFF',
+                                          color: allAdded ? '#FFFFFF' : '#EA650A',
+                                          fontSize: '12px',
+                                          fontWeight: '600',
+                                          cursor: 'pointer',
+                                          flexShrink: 0,
+                                        }}
+                                      >
+                                        {allAdded ? "Added ✓" : `Add All ${sug.count}`}
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              {smartSuggestions.length > 4 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAllSmartSuggestions((prev) => !prev)}
+                                  style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: '#1D4ED8',
+                                    fontSize: '13px',
+                                    fontWeight: '600',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    alignSelf: 'flex-start',
+                                    padding: '2px 0'
+                                  }}
+                                >
+                                  {showAllSmartSuggestions ? (
+                                    <>Show Fewer Suggestions <ChevronUp size={15} /></>
+                                  ) : (
+                                    <>Show More Suggestions ({smartSuggestions.length - 4}) <ChevronDown size={15} /></>
+                                  )}
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        /* Connections Select List */
+                        <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: '200px' }}>
                         <label style={{ fontSize: '13px', fontWeight: '600', color: '#353945', marginBottom: '8px', display: 'block', textAlign: 'left' }}>
                           Select Connections ({selectedConnections.length} selected)
                         </label>
@@ -1376,6 +1691,7 @@ const Connection = () => {
                           )}
                         </div>
                       </div>
+                      )}
 
                     </div>
 

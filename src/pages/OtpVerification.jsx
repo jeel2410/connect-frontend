@@ -135,6 +135,7 @@ const OtpVerification = () => {
 
           // Handle redirect based on user status
           const pendingRedirect = peekLoginRedirect(location.state?.from);
+          const registrationType = location.state?.registrationType || localStorage.getItem("registrationType") || "";
           if (shouldBeComplete) {
             // Completed Basic Profile or full profile - redirect to originally clicked URL or home
             setSuccess("Login successful! Redirecting...");
@@ -147,7 +148,7 @@ const OtpVerification = () => {
             setSuccess("OTP verified successfully! Redirecting...");
             setTimeout(() => {
               navigate("/email-verification", {
-                state: { phoneNumber: storedPhoneNumber, from: pendingRedirect },
+                state: { phoneNumber: storedPhoneNumber, from: pendingRedirect, registrationType },
               });
             }, 1000);
           } else {
@@ -159,6 +160,7 @@ const OtpVerification = () => {
                   phoneNumber: storedPhoneNumber,
                   isEmailVerified: true,
                   from: pendingRedirect,
+                  registrationType,
                 },
               });
             }, 1000);

@@ -23,9 +23,10 @@ const AdminProtectedRoute = ({ children }) => {
         // Check if user is admin from cookie
         let userProfile = getUserProfile();
         let userRole = userProfile?.role;
+        let assignedSource = userProfile?.assignedTrafficSource;
 
-        // If role not in cookie, fetch from API
-        if (!userRole) {
+        // If role or assignedTrafficSource not in cookie, fetch from API
+        if (!userRole || assignedSource === undefined) {
           const token = getCookie("authToken");
           if (token) {
             const response = await fetch(`${API_BASE_URL}/api/user/profile`, {
@@ -40,16 +41,17 @@ const AdminProtectedRoute = ({ children }) => {
               const data = await response.json();
               if (data.success && data.data && data.data.profile) {
                 userRole = data.data.profile.role || 'user';
-                // Update cookie with role
-                const updatedProfile = { ...data.data.profile, role: userRole };
+                assignedSource = data.data.profile.assignedTrafficSource || null;
+                // Update cookie with role & assignedTrafficSource
+                const updatedProfile = { ...data.data.profile, role: userRole, assignedTrafficSource: assignedSource };
                 setCookie("userProfile", JSON.stringify(updatedProfile), 7);
               }
             }
           }
         }
 
-        // Check if user is admin
-        if (userRole === 'admin') {
+        // Check if user is admin or business user with an assigned traffic source
+        if (userRole === 'admin' || Boolean(assignedSource)) {
           setIsUserAdmin(true);
         } else {
           // Not admin, redirect to home

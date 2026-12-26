@@ -35,6 +35,8 @@ const Footer = () => {
             </p>
           </div>
           <div className="legal-links">
+            <a href="/register/business" className="legal-link">Register Your Business</a>
+            <span className="separator">•</span>
             <a href="/directory" className="legal-link">Directory</a>
             <span className="separator">•</span>
             <a href="/privacy-policy" className="legal-link">Privacy</a>

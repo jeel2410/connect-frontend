@@ -25,7 +25,17 @@ const Share = () => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isCreateExpanded, setIsCreateExpanded] = useState(false);
+  const [isCreateExpanded, setIsCreateExpanded] = useState(() => Boolean(location.state?.openShareForm));
+  const [initialShareGroupId, setInitialShareGroupId] = useState(() => location.state?.connectionGroupId || "");
+  const [initialShareGroupName, setInitialShareGroupName] = useState(() => location.state?.connectionGroupName || "");
+
+  useEffect(() => {
+    if (location.state?.openShareForm) {
+      setIsCreateExpanded(true);
+      setInitialShareGroupId(location.state?.connectionGroupId || "");
+      setInitialShareGroupName(location.state?.connectionGroupName || "");
+    }
+  }, [location.state]);
 
   // Filters & Tabs
   const [activeTab, setActiveTab] = useState('all');
@@ -512,9 +522,14 @@ const Share = () => {
                         setPosts((prevPosts) => [newPost, ...prevPosts]);
                       }
                       setIsCreateExpanded(false);
+                      setInitialShareGroupId("");
+                      setInitialShareGroupName("");
                     }}
                     isExpanded={isCreateExpanded}
                     setIsExpanded={setIsCreateExpanded}
+                    initialPostType={initialShareGroupId ? "share" : undefined}
+                    initialConnectionGroupId={initialShareGroupId}
+                    initialConnectionGroupName={initialShareGroupName}
                   />
                 )}
 

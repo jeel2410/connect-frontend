@@ -37,7 +37,7 @@ export const REGISTRATION_FIELD_ITEMS = [
   { id: "cities", label: "Cities", icon: MapPin },
 ];
 
-const AdminSidebar = ({ activeTab, setActiveTab }) => {
+const AdminSidebar = ({ activeTab, setActiveTab, isTrafficSourceOnly = false }) => {
   const isRegFieldActive = REGISTRATION_FIELD_ITEMS.some((f) => f.id === activeTab);
   const [isRegFieldsExpanded, setIsRegFieldsExpanded] = useState(isRegFieldActive);
 
@@ -85,6 +85,16 @@ const AdminSidebar = ({ activeTab, setActiveTab }) => {
       </div>
 
       <nav className="admin-sidebar-nav">
+        {isTrafficSourceOnly ? (
+          <button
+            className={`admin-sidebar-item ${activeTab === "traffic-sources" ? "active" : ""}`}
+            onClick={() => setActiveTab("traffic-sources")}
+          >
+            <BarChart3 size={20} />
+            <span>Traffic Sources</span>
+          </button>
+        ) : (
+          <>
         {topMenuItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -149,6 +159,8 @@ const AdminSidebar = ({ activeTab, setActiveTab }) => {
             </button>
           );
         })}
+          </>
+        )}
       </nav>
     </div>
   );

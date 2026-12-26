@@ -221,7 +221,9 @@ const Profileverification = () => {
 
   const formik = useFormik({
     initialValues: {
-      isBusinessProfile: false,
+      isBusinessProfile:
+        location.state?.registrationType === "business" ||
+        localStorage.getItem("registrationType") === "business",
       mobileNumber: phoneNumber || "",
       fullName: initialPassedName || "",
       city: "",
@@ -364,6 +366,7 @@ const Profileverification = () => {
         }
 
         setCookie("isProfileComplete", "true", 7);
+      localStorage.removeItem("registrationType");
         setSuccess("Profile completed successfully! Redirecting...");
 
         const targetUrl = consumeLoginRedirect(location.state?.from, "/");
@@ -416,6 +419,7 @@ const Profileverification = () => {
 
           if (basicComplete && !isExplicitResume && isProfileComplete) {
             setCookie("isProfileComplete", "true", 7);
+      localStorage.removeItem("registrationType");
             const targetUrl = consumeLoginRedirect(location.state?.from, "/");
             navigate(targetUrl, { replace: true });
             return;
@@ -1258,6 +1262,7 @@ const Profileverification = () => {
       }
 
       setCookie("isProfileComplete", "true", 7);
+      localStorage.removeItem("registrationType");
       const targetUrl = consumeLoginRedirect(location.state?.from, "/");
       window.location.href = targetUrl;
     } catch (err) {

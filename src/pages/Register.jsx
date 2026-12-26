@@ -10,12 +10,13 @@ import Footer from "../component/Footer";
 import DynamicAuthImage from "../component/DynamicAuthImage";
 import { peekLoginRedirect, saveLoginRedirect } from "../utils/auth";
 
-const Register = () => {
+const Register = ({ isBusiness = false }) => {
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState("");
   const [success, setSuccess] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
+  const isBusinessFlow = Boolean(isBusiness || location.pathname.toLowerCase().includes("/register/business"));
 
   const scrollToFirstError = () => {
     setTimeout(() => {
@@ -117,6 +118,11 @@ const Register = () => {
 
         // Store full phone number in localStorage (fullPhoneNumber already declared above)
         localStorage.setItem("phoneNumber", fullPhoneNumber);
+        if (isBusinessFlow) {
+          localStorage.setItem("registrationType", "business");
+        } else {
+          localStorage.removeItem("registrationType");
+        }
 
         // Redirect after a short delay to show success message
         const returnUrl = peekLoginRedirect(location.state?.from, location.search);
@@ -127,7 +133,8 @@ const Register = () => {
           navigate("/otp-verification", {
             state: {
               phoneNumber: fullPhoneNumber,
-              from: returnUrl
+              from: returnUrl,
+              registrationType: isBusinessFlow ? "business" : "individual",
             }
           });
         }, 1500);
@@ -159,16 +166,18 @@ const Register = () => {
     <div className="auth-page-wrapper">
       <Header></Header>
       <div className="login-page">
-        <DynamicAuthImage />
+        <DynamicAuthImage variant={isBusinessFlow ? "business" : "default"} />
         <div className="login-container">
           {/* <div className="login-header">
             <img src={logo} alt="Connect Logo"></img>
           </div> */}
 
           <div className="login-content">
-            <h1 className="login-title">Register / Login</h1>
+            <h1 className="login-title">{isBusinessFlow ? "Register Your Business" : "Register / Login"}</h1>
             <p className="login-subtitle">
-              Join India's fastest growing professional and social network.
+              {isBusinessFlow
+                ? "Create your business profile on Connect.in and connect with customers & professionals."
+                : "Join India's fastest growing professional and social network."}
             </p>
             <form className="login-form" onSubmit={formik.handleSubmit}>
               <div className="form-group">

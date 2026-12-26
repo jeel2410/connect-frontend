@@ -6,7 +6,7 @@ import locationIcon from "../assets/image/location.png";
 import notification from "../assets/image/Notification.png";
 import userIcon from "../assets/image/user_icon.png"
 import NotificationModal from "./NotificationModal";
-import { getCookie, logout, isAdmin, getUserProfile, hasToken, getProfileStatus } from "../utils/auth";
+import { getCookie, setCookie, logout, canAccessAdminPanel, getUserProfile, hasToken, getProfileStatus } from "../utils/auth";
 import API_BASE_URL from "../utils/config";
 import profileIcon from "../assets/image/firstname.png"
 import "../styles/style.css"
@@ -43,7 +43,7 @@ const Header = () => {
   const handleProfileMenuToggle = () => {
     // Refresh admin status when opening menu
     if (!profileMenuOpen) {
-      setUserIsAdmin(isAdmin());
+      setUserIsAdmin(canAccessAdminPanel());
     }
     setProfileMenuOpen(!profileMenuOpen);
   };
@@ -139,7 +139,7 @@ const Header = () => {
       return; // Don't fetch if user is not logged in
     }
 
-    setUserIsAdmin(isAdmin());
+    setUserIsAdmin(canAccessAdminPanel());
 
     // Fetch user city from profile
     const fetchUserCity = async () => {
@@ -163,6 +163,8 @@ const Header = () => {
           const profileData = await profileResponse.json();
           if (profileData.success && profileData.data && profileData.data.profile) {
             const profile = profileData.data.profile;
+            setCookie("userProfile", JSON.stringify(profile), 7);
+            setUserIsAdmin(profile.role === "admin" || Boolean(profile.assignedTrafficSource));
 
             const resolvedName = profile.isBusinessProfile ? profile.businessName : profile.fullName;
             if (resolvedName) {

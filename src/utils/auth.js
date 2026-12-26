@@ -72,6 +72,15 @@ export const isAdmin = () => {
   return profile && profile.role === 'admin';
 };
 
+export const hasAssignedTrafficSource = () => {
+  const profile = getUserProfile();
+  return Boolean(profile && profile.assignedTrafficSource);
+};
+
+export const canAccessAdminPanel = () => {
+  return isAdmin() || hasAssignedTrafficSource();
+};
+
 const LOGIN_REDIRECT_KEY = "loginRedirect";
 const AUTH_REDIRECT_EXCLUDED_PATHS = new Set([
   "/",

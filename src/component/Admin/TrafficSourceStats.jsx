@@ -1,15 +1,34 @@
 import React, { useState, useEffect } from "react";
 import { BarChart3, Users, RefreshCw, Smile, TrendingUp, Loader2 } from "lucide-react";
-import { getTrafficSources, getTrafficSourceTrend } from "../../utils/adminApi";
+import { toast } from "react-toastify";
+import {
+  getTrafficSources,
+  getTrafficSourceTrend,
+  getMyTrafficSourceTrend,
+  assignTrafficSourceByPhone,
+} from "../../utils/adminApi";
+import { isAdmin, getUserProfile } from "../../utils/auth";
+
+const DATE_RANGE_OPTIONS = [
+  { value: "7", label: "Last 7 Days" },
+  { value: "30", label: "Last 30 Days" },
+  { value: "60", label: "Last 60 Days" },
+  { value: "90", label: "Last 90 Days" },
+  { value: "all", label: "All Time" },
+];
 
 const TrafficSourceStats = () => {
+  const isFullAdmin = isAdmin();
+  const assignedSource = !isFullAdmin ? getUserProfile()?.assignedTrafficSource || "" : "";
+  const [days, setDays] = useState("7");
   const [stats, setStats] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isFullAdmin);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedSource, setSelectedSource] = useState(null);
 
-  const fetchStats = async (isRefresh = false) => {
+  const fetchStats = async (isRefresh = false, targetDays = days) => {
+    if (!isFullAdmin) return;
     try {
       if (isRefresh) {
         setRefreshing(true);
@@ -17,7 +36,7 @@ const TrafficSourceStats = () => {
         setLoading(true);
       }
       setError(null);
-      const response = await getTrafficSources();
+      const response = await getTrafficSources(targetDays);
       if (response.success && response.data) {
         const rawData = response.data;
         if (Array.isArray(rawData)) {
@@ -40,8 +59,34 @@ const TrafficSourceStats = () => {
   };
 
   useEffect(() => {
-    fetchStats();
-  }, []);
+    if (isFullAdmin) {
+      fetchStats(false, days);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days, isFullAdmin]);
+
+  if (!isFullAdmin) {
+    if (!assignedSource) {
+      return (
+        <div className="admin-section dashboard-error-container">
+          <div className="alert alert-error">
+            <h3>No Traffic Source Assigned</h3>
+            <p>No traffic source is assigned to your account yet.</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="admin-section">
+        <TrafficSourcePerformanceView
+          source={assignedSource}
+          initialDays="7"
+          isFullAdmin={false}
+        />
+      </div>
+    );
+  }
 
   const totalUsers = stats.reduce((sum, item) => sum + item.count, 0);
   const totalComplete = stats.reduce((sum, item) => sum + (item.completeCount || 0), 0);
@@ -79,10 +124,31 @@ const TrafficSourceStats = () => {
             {stats.length} unique sources
           </span>
         </div>
-        <button className="add-btn" onClick={() => fetchStats(true)} disabled={refreshing}>
-          <RefreshCw size={16} className={refreshing ? "spin-animation" : ""} />
-          <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+          <select
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+            style={{
+              padding: "8px 12px",
+              borderRadius: "8px",
+              border: "1px solid #CBD5E1",
+              background: "#FFFFFF",
+              color: "#0F172A",
+              fontSize: "13.5px",
+              fontWeight: "600",
+              cursor: "pointer",
+              outline: "none",
+            }}
+          >
+            {DATE_RANGE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+          <button className="add-btn" onClick={() => fetchStats(true, days)} disabled={refreshing}>
+            <RefreshCw size={16} className={refreshing ? "spin-animation" : ""} />
+            <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+          </button>
+        </div>
       </div>
 
       <div className="dashboard-stats-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "20px", marginBottom: "30px" }}>
@@ -236,26 +302,35 @@ const TrafficSourceStats = () => {
       </div>
 
       {selectedSource && (
-        <TrafficSourceTrendModal 
-          source={selectedSource} 
-          onClose={() => setSelectedSource(null)} 
+        <TrafficSourceTrendModal
+          source={selectedSource}
+          initialDays={days === "all" ? "90" : days}
+          isFullAdmin={isFullAdmin}
+          onClose={() => setSelectedSource(null)}
         />
       )}
     </div>
   );
 };
 
-const TrafficSourceTrendModal = ({ source, onClose }) => {
+const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin = true, onClose = null }) => {
+  const [trendDays, setTrendDays] = useState(
+    ["7", "30", "60", "90"].includes(String(initialDays)) ? String(initialDays) : "7"
+  );
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [assignPhone, setAssignPhone] = useState("");
+  const [assigning, setAssigning] = useState(false);
 
   useEffect(() => {
     const fetchTrend = async () => {
       try {
         setLoading(true);
         setError(null);
-        const response = await getTrafficSourceTrend(source);
+        const response = isFullAdmin
+          ? await getTrafficSourceTrend(source, trendDays)
+          : await getMyTrafficSourceTrend(trendDays);
         if (response.success && response.data) {
           setData(response.data.trend || []);
         } else {
@@ -271,7 +346,31 @@ const TrafficSourceTrendModal = ({ source, onClose }) => {
     if (source) {
       fetchTrend();
     }
-  }, [source]);
+  }, [source, trendDays, isFullAdmin]);
+
+  const handleAssignSubmit = async (e) => {
+    e.preventDefault();
+    const digits = assignPhone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      toast.error("Please enter a valid 10-digit mobile number");
+      return;
+    }
+
+    try {
+      setAssigning(true);
+      const res = await assignTrafficSourceByPhone(digits.slice(-10), source);
+      if (res.success) {
+        toast.success(res.message || `Assigned "${source}" to +91 ${digits.slice(-10)}`);
+        setAssignPhone("");
+      } else {
+        toast.error(res.message || "Failed to assign traffic source");
+      }
+    } catch (err) {
+      toast.error(err.message || "Failed to assign traffic source");
+    } finally {
+      setAssigning(false);
+    }
+  };
 
   // Math insights
   const totalOtpDone = data.reduce((sum, d) => sum + (d.otpDone ?? d.totalCount ?? 0), 0);
@@ -283,136 +382,274 @@ const TrafficSourceTrendModal = ({ source, onClose }) => {
   const basicProfilePct = totalOtpDone > 0 ? ((totalBasicProfile / totalOtpDone) * 100).toFixed(1) : "0.0";
   const fullProfilePct = totalOtpDone > 0 ? ((totalFullProfile / totalOtpDone) * 100).toFixed(1) : "0.0";
 
+  const isStandalone = !onClose;
+
   return (
-    <div className="trend-modal-overlay" onClick={onClose}>
-      <div className="trend-modal-content" onClick={(e) => e.stopPropagation()}>
-        <div className="trend-modal-header" style={{ borderLeft: `6px solid #0B63E5` }}>
-          <div className="trend-header-left">
-            <div className="trend-header-icon" style={{ background: "linear-gradient(135deg, #E0E7FF 0%, #C7D2FE 100%)", color: "#0B63E5" }}>
-              <TrendingUp size={20} />
-            </div>
-            <div>
-              <h3 style={{ textTransform: "capitalize" }}>"{source}" Traffic Source Trend</h3>
-              <p className="trend-header-subtitle">Last 7 days registration & profile completion</p>
-            </div>
+    <div
+      className="trend-modal-content"
+      onClick={onClose ? (e) => e.stopPropagation() : undefined}
+      style={
+        isStandalone
+          ? {
+              maxWidth: "100%",
+              width: "100%",
+              maxHeight: "none",
+              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
+              border: "1px solid #E2E8F0",
+            }
+          : undefined
+      }
+    >
+      <div className="trend-modal-header" style={{ borderLeft: `6px solid #0B63E5` }}>
+        <div className="trend-header-left">
+          <div className="trend-header-icon" style={{ background: "linear-gradient(135deg, #E0E7FF 0%, #C7D2FE 100%)", color: "#0B63E5" }}>
+            <TrendingUp size={20} />
           </div>
-          <button className="trend-modal-close" onClick={onClose}>&times;</button>
+          <div>
+            <h3 style={{ textTransform: "capitalize" }}>"{source}" Traffic Source Trend</h3>
+            <p className="trend-header-subtitle">Last {trendDays} days registration &amp; profile completion</p>
+          </div>
         </div>
-
-        <div className="trend-modal-body">
-          {loading ? (
-            <div className="trend-modal-loading">
-              <Loader2 className="spinner animate-spin" size={32} />
-              <p style={{ marginTop: "10px", color: "#718096" }}>Fetching trend metrics...</p>
-            </div>
-          ) : error ? (
-            <div className="trend-modal-error">
-              <p>{error}</p>
-            </div>
-          ) : (
-            <>
-              {/* Summary Cards */}
-              <div className="trend-summary-row" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "15px", marginBottom: "20px" }}>
-                <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px" }}>7-Day OTP Done</span>
-                  <span className="summary-val" style={{ fontSize: "20px", color: "#0B63E5", fontWeight: "700" }}>{totalOtpDone.toLocaleString()}</span>
-                </div>
-                <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px" }}>7-Day EMAIL Verified</span>
-                  <span className="summary-val" style={{ fontSize: "20px", color: "#2563EB", fontWeight: "700" }}>
-                    {totalEmailVerified.toLocaleString()}{" "}
-                    <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
-                      ({emailVerifiedPct}%)
-                    </span>
-                  </span>
-                </div>
-                <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px" }}>7-Day BASIC PROFILE</span>
-                  <span className="summary-val" style={{ fontSize: "20px", color: "#D97706", fontWeight: "700" }}>
-                    {totalBasicProfile.toLocaleString()}{" "}
-                    <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
-                      ({basicProfilePct}%)
-                    </span>
-                  </span>
-                </div>
-                <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px" }}>7-Day FULL PROFILE</span>
-                  <span className="summary-val" style={{ fontSize: "20px", color: "#059669", fontWeight: "700" }}>
-                    {totalFullProfile.toLocaleString()}{" "}
-                    <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
-                      ({fullProfilePct}%)
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Table list */}
-              <div className="trend-table-container">
-                <table className="trend-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th style={{ textAlign: "right" }}>OTP Done</th>
-                      <th style={{ textAlign: "right" }}>EMAIL Verified</th>
-                      <th style={{ textAlign: "right" }}>BASIC PROFILE</th>
-                      <th style={{ textAlign: "right" }}>FULL PROFILE</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.length === 0 ? (
-                      <tr>
-                        <td colSpan="5" style={{ textAlign: "center", padding: "15px", color: "#718096" }}>
-                          No registration data in the last 7 days.
-                        </td>
-                      </tr>
-                    ) : (
-                      data.slice().reverse().map((row, i) => {
-                        const otpDone = row.otpDone ?? row.totalCount ?? 0;
-                        const emailVerified = row.emailVerified ?? 0;
-                        const basicProfile = row.basicProfile ?? 0;
-                        const fullProfile = row.fullProfile ?? row.completeCount ?? 0;
-
-                        return (
-                          <tr key={i}>
-                            <td className="trend-td-date">{row.date}</td>
-                            <td className="trend-td-count" style={{ color: "#0B63E5", fontWeight: "600", textAlign: "right" }}>
-                              {otpDone.toLocaleString()}
-                            </td>
-                            <td className="trend-td-count" style={{ color: "#2563EB", fontWeight: "600", textAlign: "right" }}>
-                              {emailVerified.toLocaleString()}
-                              {otpDone > 0 && (
-                                <span style={{ fontSize: "12px", color: "#64748B", marginLeft: "4px", fontWeight: "500" }}>
-                                  ({(((emailVerified) / otpDone) * 100).toFixed(1)}%)
-                                </span>
-                              )}
-                            </td>
-                            <td className="trend-td-count" style={{ color: "#D97706", fontWeight: "600", textAlign: "right" }}>
-                              {basicProfile.toLocaleString()}
-                              {otpDone > 0 && (
-                                <span style={{ fontSize: "12px", color: "#64748B", marginLeft: "4px", fontWeight: "500" }}>
-                                  ({(((basicProfile) / otpDone) * 100).toFixed(1)}%)
-                                </span>
-                              )}
-                            </td>
-                            <td className="trend-td-count" style={{ color: "#059669", fontWeight: "700", textAlign: "right" }}>
-                              {fullProfile.toLocaleString()}
-                              {otpDone > 0 && (
-                                <span style={{ fontSize: "12px", color: "#64748B", marginLeft: "4px", fontWeight: "500" }}>
-                                  ({(((fullProfile) / otpDone) * 100).toFixed(1)}%)
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <label
+            htmlFor={`trend-period-${source}`}
+            style={{ fontSize: "12.5px", fontWeight: "600", color: "#475569" }}
+          >
+            Period:
+          </label>
+          <select
+            id={`trend-period-${source}`}
+            value={trendDays}
+            onChange={(e) => setTrendDays(e.target.value)}
+            style={{
+              padding: "6px 10px",
+              borderRadius: "8px",
+              border: "1px solid #CBD5E1",
+              background: "#FFFFFF",
+              color: "#0F172A",
+              fontSize: "12.5px",
+              fontWeight: "600",
+              cursor: "pointer",
+            }}
+          >
+            <option value="7">Last 7 Days</option>
+            <option value="30">Last 30 Days</option>
+            <option value="60">Last 60 Days</option>
+            <option value="90">Last 90 Days</option>
+          </select>
+          {onClose && (
+            <button className="trend-modal-close" onClick={onClose}>&times;</button>
           )}
         </div>
       </div>
+
+      <div className="trend-modal-body">
+        {loading ? (
+          <div className="trend-modal-loading">
+            <Loader2 className="spinner animate-spin" size={32} />
+            <p style={{ marginTop: "10px", color: "#718096" }}>Fetching trend metrics...</p>
+          </div>
+        ) : error ? (
+          <div className="trend-modal-error">
+            <p>{error}</p>
+          </div>
+        ) : (
+          <>
+            {/* Summary Cards */}
+            <div className="trend-summary-row" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "15px", marginBottom: "20px" }}>
+              <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px", textTransform: "uppercase" }}>
+                  {trendDays}-DAY OTP DONE
+                </span>
+                <span className="summary-val" style={{ fontSize: "20px", color: "#0B63E5", fontWeight: "700" }}>{totalOtpDone.toLocaleString()}</span>
+              </div>
+              <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px", textTransform: "uppercase" }}>
+                  {trendDays}-DAY EMAIL VERIFIED
+                </span>
+                <span className="summary-val" style={{ fontSize: "20px", color: "#2563EB", fontWeight: "700" }}>
+                  {totalEmailVerified.toLocaleString()}{" "}
+                  <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
+                    ({emailVerifiedPct}%)
+                  </span>
+                </span>
+              </div>
+              <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px", textTransform: "uppercase" }}>
+                  {trendDays}-DAY BASIC PROFILE
+                </span>
+                <span className="summary-val" style={{ fontSize: "20px", color: "#D97706", fontWeight: "700" }}>
+                  {totalBasicProfile.toLocaleString()}{" "}
+                  <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
+                    ({basicProfilePct}%)
+                  </span>
+                </span>
+              </div>
+              <div className="trend-summary-card" style={{ padding: "15px", background: "#F8FAFC", borderRadius: "10px", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                <span className="summary-label" style={{ fontSize: "12px", color: "#64748B", fontWeight: 500, marginBottom: "5px", textTransform: "uppercase" }}>
+                  {trendDays}-DAY FULL PROFILE
+                </span>
+                <span className="summary-val" style={{ fontSize: "20px", color: "#059669", fontWeight: "700" }}>
+                  {totalFullProfile.toLocaleString()}{" "}
+                  <span style={{ fontSize: "13px", fontWeight: 500, color: "#64748B" }}>
+                    ({fullProfilePct}%)
+                  </span>
+                </span>
+              </div>
+
+              {isFullAdmin && (
+                <form
+                  onSubmit={handleAssignSubmit}
+                  className="trend-summary-card"
+                  style={{
+                    padding: "12px 14px",
+                    background: "#F8FAFC",
+                    borderRadius: "10px",
+                    border: "1px solid #E2E8F0",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "center",
+                    gap: "8px",
+                    gridColumn: "span 1",
+                  }}
+                >
+                  <span style={{ fontSize: "12px", color: "#334155", fontWeight: 600 }}>
+                    Assign Traffic Source to User
+                  </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    <span
+                      style={{
+                        padding: "6px 8px",
+                        background: "#E2E8F0",
+                        color: "#334155",
+                        borderRadius: "6px",
+                        fontSize: "12px",
+                        fontWeight: "600",
+                        flexShrink: 0,
+                      }}
+                    >
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="Mobile number"
+                      value={assignPhone}
+                      onChange={(e) => setAssignPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        padding: "6px 8px",
+                        borderRadius: "6px",
+                        border: "1px solid #CBD5E1",
+                        fontSize: "12.5px",
+                        outline: "none",
+                        background: "#FFFFFF",
+                        color: "#0F172A",
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={assigning}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: "6px",
+                        border: "none",
+                        background: assigning ? "#94A3B8" : "#0B63E5",
+                        color: "#FFFFFF",
+                        fontSize: "12.5px",
+                        fontWeight: "600",
+                        cursor: assigning ? "not-allowed" : "pointer",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {assigning ? "..." : "Assign"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            {/* Table list */}
+            <div className="trend-table-container">
+              <table className="trend-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th style={{ textAlign: "right" }}>OTP Done</th>
+                    <th style={{ textAlign: "right" }}>EMAIL Verified</th>
+                    <th style={{ textAlign: "right" }}>BASIC PROFILE</th>
+                    <th style={{ textAlign: "right" }}>FULL PROFILE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" style={{ textAlign: "center", padding: "15px", color: "#718096" }}>
+                        No registration data in the last {trendDays} days.
+                      </td>
+                    </tr>
+                  ) : (
+                    data.slice().reverse().map((row, i) => {
+                      const otpDone = row.otpDone ?? row.totalCount ?? 0;
+                      const emailVerified = row.emailVerified ?? 0;
+                      const basicProfile = row.basicProfile ?? 0;
+                      const fullProfile = row.fullProfile ?? row.completeCount ?? 0;
+
+                      return (
+                        <tr key={i}>
+                          <td className="trend-td-date">{row.date}</td>
+                          <td className="trend-td-count" style={{ color: "#0B63E5", fontWeight: "600", textAlign: "right" }}>
+                            {otpDone.toLocaleString()}
+                          </td>
+                          <td className="trend-td-count" style={{ color: "#2563EB", fontWeight: "600", textAlign: "right" }}>
+                            {emailVerified.toLocaleString()}
+                            {otpDone > 0 && (
+                              <span style={{ fontSize: "12px", color: "#64748B", marginLeft: "4px", fontWeight: "500" }}>
+                                ({(((emailVerified) / otpDone) * 100).toFixed(1)}%)
+                              </span>
+                            )}
+                          </td>
+                          <td className="trend-td-count" style={{ color: "#D97706", fontWeight: "600", textAlign: "right" }}>
+                            {basicProfile.toLocaleString()}
+                            {otpDone > 0 && (
+                              <span style={{ fontSize: "12px", color: "#64748B", marginLeft: "4px", fontWeight: "500" }}>
+                                ({(((basicProfile) / otpDone) * 100).toFixed(1)}%)
+                              </span>
+                            )}
+                          </td>
+                          <td className="trend-td-count" style={{ color: "#059669", fontWeight: "700", textAlign: "right" }}>
+                            {fullProfile.toLocaleString()}
+                            {otpDone > 0 && (
+                              <span style={{ fontSize: "12px", color: "#64748B", marginLeft: "4px", fontWeight: "500" }}>
+                                ({(((fullProfile) / otpDone) * 100).toFixed(1)}%)
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const TrafficSourceTrendModal = ({ source, initialDays = "7", isFullAdmin = true, onClose }) => {
+  return (
+    <div className="trend-modal-overlay" onClick={onClose}>
+      <TrafficSourcePerformanceView
+        source={source}
+        initialDays={initialDays}
+        isFullAdmin={isFullAdmin}
+        onClose={onClose}
+      />
     </div>
   );
 };

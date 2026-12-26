@@ -1,14 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FileText, X, Send, Paperclip, Plus,
+  FileText, X, Send, Paperclip, Plus, Search,
   Users, ChevronDown, ChevronUp, Info, MapPin, Target, Tag, Building2
 } from 'lucide-react';
 import API_BASE_URL from '../utils/config';
 import { getCookie, saveLoginRedirect } from '../utils/auth';
 import { toast } from 'react-toastify';
 
-const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: propSetIsExpanded }) => {
+const CreatePost = ({
+  onPostCreated,
+  isExpanded: propIsExpanded,
+  setIsExpanded: propSetIsExpanded,
+  initialPostType,
+  initialConnectionGroupId = '',
+  initialConnectionGroupName = '',
+}) => {
   const navigate = useNavigate();
   const [content, setContent] = useState('');
   const [attachments, setAttachments] = useState([]);
@@ -19,10 +26,21 @@ const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: 
   
   // Note: default to 'post' (Ask Question) and hide Reel Video tab per user request
   const [shareType, setShareType] = useState('post'); // 'post' or 'link'
-  const [postType, setPostType] = useState('ask'); // 'ask' or 'share'
+  const [postType, setPostType] = useState(initialPostType || 'ask'); // 'ask' or 'share'
+  const [connectionGroupId, setConnectionGroupId] = useState(initialConnectionGroupId || '');
+  const [connectionGroupName, setConnectionGroupName] = useState(initialConnectionGroupName || '');
   const [getAiResponses, setGetAiResponses] = useState(true);
-  const [selectedAudienceCard, setSelectedAudienceCard] = useState('help'); // 'help' | 'connections' | 'city' | 'custom'
+  const [selectedAudienceCard, setSelectedAudienceCard] = useState(initialConnectionGroupId ? 'connections' : 'help'); // 'help' | 'connections' | 'city' | 'custom'
   const [isAudienceDetailsOpen, setIsAudienceDetailsOpen] = useState(false);
+
+  // My Connection Groups
+  const [myGroups, setMyGroups] = useState([]);
+  const [loadingGroups, setLoadingGroups] = useState(false);
+  const [selectedGroupIds, setSelectedGroupIds] = useState(
+    initialConnectionGroupId ? [String(initialConnectionGroupId)] : []
+  );
+  const [groupSearchTerm, setGroupSearchTerm] = useState('');
+  const [showAllGroups, setShowAllGroups] = useState(false);
 
   // Target segments
   const [targetConnections, setTargetConnections] = useState(true);
@@ -49,6 +67,36 @@ const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: 
       urls.forEach(url => URL.revokeObjectURL(url));
     };
   }, [attachments]);
+
+  useEffect(() => {
+    const fetchMyGroups = async () => {
+      try {
+        const token = getCookie('authToken');
+        if (!token) return;
+        setLoadingGroups(true);
+        const response = await fetch(`${API_BASE_URL}/api/connection/groups`, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        if (response.ok) {
+          const result = await response.json();
+          if (result.success && Array.isArray(result.data?.groups)) {
+            setMyGroups(result.data.groups);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching connection groups:', err);
+      } finally {
+        setLoadingGroups(false);
+      }
+    };
+    if (isExpanded) {
+      fetchMyGroups();
+    }
+  }, [isExpanded]);
 
   useEffect(() => {
     const fetchIndustries = async () => {
@@ -160,6 +208,13 @@ const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: 
     const formData = new FormData();
     formData.append('content', content.trim());
     formData.append('postType', postType);
+    const activeGroupIds = selectedAudienceCard === 'connections'
+      ? Array.from(new Set([...(selectedGroupIds || []), ...(connectionGroupId ? [String(connectionGroupId)] : [])]))
+      : (connectionGroupId ? [String(connectionGroupId)] : []);
+    if (activeGroupIds.length > 0) {
+      formData.append('connectionGroupId', activeGroupIds[0]);
+      formData.append('connectionGroupIds', JSON.stringify(activeGroupIds));
+    }
     attachments.forEach((file) => {
       formData.append('attachments', file);
     });
@@ -242,6 +297,22 @@ const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: 
               <h3 style={{ margin: 0, fontSize: '22px', fontWeight: '800', color: '#09122E' }}>
                 {postType === 'ask' ? 'Ask a Question' : 'Share with Community'}
               </h3>
+              {connectionGroupId && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '6px', padding: '4px 10px', borderRadius: '9999px', background: '#FFF7ED', border: '1px solid #FED7AA', color: '#EA650A', fontSize: '12px', fontWeight: '600' }}>
+                  <span>Sharing with Group: {connectionGroupName || 'Selected Group'}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConnectionGroupId('');
+                      setConnectionGroupName('');
+                    }}
+                    style={{ border: 'none', background: 'none', color: '#EA650A', cursor: 'pointer', fontWeight: '700', padding: 0, lineHeight: 1 }}
+                    title="Clear group"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
               <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#777E90' }}>
                 {postType === 'ask' ? 'Ask anything or describe what you need help with.' : 'Share knowledge, ideas, updates, or opportunities.'}
               </p>
@@ -530,6 +601,189 @@ const CreatePost = ({ onPostCreated, isExpanded: propIsExpanded, setIsExpanded: 
               </div>
             </div>
           </div>
+
+          {/* Share with My Groups (Displayed when My Connections is selected and user has groups) */}
+          {selectedAudienceCard === 'connections' && (loadingGroups || myGroups.length > 0) && (
+            <div
+              style={{
+                borderRadius: '14px',
+                border: '1px solid #E2E8F0',
+                background: '#FFFFFF',
+                padding: '16px 18px',
+                marginBottom: '20px',
+                boxShadow: '0 1px 4px rgba(15, 23, 42, 0.03)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                  marginBottom: '14px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left' }}>
+                  <div
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      background: '#FFF7ED',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#EA650A',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Users size={18} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '700', color: '#09122E' }}>
+                      Share with My Groups
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748B' }}>
+                      Select one or more groups from your connections
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ position: 'relative', minWidth: '200px', flex: '0 1 240px' }}>
+                  <Search
+                    size={15}
+                    style={{
+                      position: 'absolute',
+                      left: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: '#94A3B8',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={groupSearchTerm}
+                    onChange={(e) => setGroupSearchTerm(e.target.value)}
+                    placeholder="Search groups..."
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px 8px 32px',
+                      borderRadius: '8px',
+                      border: '1px solid #E2E8F0',
+                      fontSize: '12.5px',
+                      color: '#0F172A',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+              </div>
+
+              {loadingGroups ? (
+                <div style={{ fontSize: '13px', color: '#64748B', padding: '10px 0' }}>
+                  Loading your groups...
+                </div>
+              ) : (() => {
+                const filteredGroups = myGroups.filter((g) =>
+                  String(g.name || '').toLowerCase().includes(groupSearchTerm.trim().toLowerCase())
+                );
+                const visibleGroups = (showAllGroups || groupSearchTerm.trim() !== '')
+                  ? filteredGroups
+                  : filteredGroups.slice(0, 5);
+
+                if (filteredGroups.length === 0) {
+                  return (
+                    <div style={{ fontSize: '13px', color: '#64748B', padding: '8px 0' }}>
+                      No groups match "{groupSearchTerm}"
+                    </div>
+                  );
+                }
+
+                return (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                    {visibleGroups.map((group) => {
+                      const gid = String(group._id);
+                      const isChecked = selectedGroupIds.includes(gid);
+                      const memberCount = group.connections?.length || 0;
+                      return (
+                        <div
+                          key={gid}
+                          onClick={() => {
+                            setSelectedGroupIds((prev) =>
+                              prev.includes(gid) ? prev.filter((id) => id !== gid) : [...prev, gid]
+                            );
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            padding: '10px 14px',
+                            borderRadius: '10px',
+                            border: isChecked ? '1.5px solid #EA650A' : '1px solid #E2E8F0',
+                            background: isChecked ? '#FFF8F4' : '#FFFFFF',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s',
+                            minWidth: '175px',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            readOnly
+                            style={{ accentColor: '#EA650A', width: '15px', height: '15px', cursor: 'pointer' }}
+                          />
+                          <div
+                            style={{
+                              width: '30px',
+                              height: '30px',
+                              borderRadius: '8px',
+                              background: '#FFF1E6',
+                              color: '#EA650A',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Users size={15} />
+                          </div>
+                          <div style={{ textAlign: 'left' }}>
+                            <div style={{ fontSize: '13px', fontWeight: '700', color: '#09122E', lineHeight: 1.25 }}>
+                              {group.name}
+                            </div>
+                            <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                              {memberCount} member{memberCount === 1 ? '' : 's'}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {!showAllGroups && groupSearchTerm.trim() === '' && filteredGroups.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllGroups(true)}
+                        style={{
+                          padding: '12px 18px',
+                          borderRadius: '10px',
+                          border: '1px dashed #FDBA74',
+                          background: '#FFF7ED',
+                          color: '#EA650A',
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + View All Groups ({filteredGroups.length})
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
           {/* Accordion: Audience Details (Displayed ONLY when Choose an Audience is selected) */}
           {selectedAudienceCard === 'custom' && (

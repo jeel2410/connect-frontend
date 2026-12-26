@@ -5,7 +5,7 @@ import { resolveImageUrl } from "../utils/avatarHelper";
 
 const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-const useBanners = () => {
+const useBanners = (variant = "default") => {
   const [desktopBanners, setDesktopBanners] = useState([]);
   const [mobileBanners, setMobileBanners] = useState([]);
 
@@ -15,12 +15,19 @@ const useBanners = () => {
       .then((data) => {
         if (data.success && data.data?.banners) {
           const all = data.data.banners;
-          setDesktopBanners(all.filter((b) => b.type === "desktop"));
-          setMobileBanners(all.filter((b) => b.type === "mobile"));
+          if (variant === "business") {
+            const bizDesktop = all.filter((b) => b.type === "business_desktop");
+            const bizMobile = all.filter((b) => b.type === "business_mobile");
+            setDesktopBanners(bizDesktop.length > 0 ? bizDesktop : all.filter((b) => b.type === "desktop"));
+            setMobileBanners(bizMobile.length > 0 ? bizMobile : all.filter((b) => b.type === "mobile"));
+          } else {
+            setDesktopBanners(all.filter((b) => b.type === "desktop"));
+            setMobileBanners(all.filter((b) => b.type === "mobile"));
+          }
         }
       })
       .catch(() => {});
-  }, []);
+  }, [variant]);
 
   return { desktopBanners, mobileBanners };
 };
@@ -37,8 +44,8 @@ const useBanners = () => {
  *        <div className="side-image-container">...</div>
  *        and it will additionally inject a mobile banner when applicable.
  */
-const DynamicAuthImage = () => {
-  const { desktopBanners, mobileBanners } = useBanners();
+const DynamicAuthImage = ({ variant = "default" }) => {
+  const { desktopBanners, mobileBanners } = useBanners(variant);
 
   const desktopSrc = useMemo(
     () => (desktopBanners.length > 0 ? resolveImageUrl(pickRandom(desktopBanners).imageUrl) : null),

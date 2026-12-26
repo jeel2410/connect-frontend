@@ -15,7 +15,7 @@ const validateDimensions = (file, type) =>
       const w = img.naturalWidth;
       const h = img.naturalHeight;
       let warning = "";
-      if (type === "desktop") {
+      if (type === "desktop" || type === "business_desktop") {
         if (w < DESKTOP_MIN_W || h < DESKTOP_MIN_H)
           warning = `Desktop banners should be at least ${DESKTOP_MIN_W}×${DESKTOP_MIN_H}px. Your image is ${w}×${h}px and may appear pixelated.`;
         else if (w > h)
@@ -131,6 +131,8 @@ const AuthBannerManagement = () => {
 
   const desktopBanners = banners.filter((b) => b.type === "desktop");
   const mobileBanners = banners.filter((b) => b.type === "mobile");
+  const businessDesktopBanners = banners.filter((b) => b.type === "business_desktop");
+  const businessMobileBanners = banners.filter((b) => b.type === "business_mobile");
 
   return (
     <div className="admin-section">
@@ -179,6 +181,22 @@ const AuthBannerManagement = () => {
             onToggle={handleToggle}
             onDelete={handleDelete}
           />
+          <BannerSection
+            title="Business Web / Desktop Banners"
+            icon={<Monitor size={16} />}
+            hint="Shown on /register/business left-side panel on desktop (portrait, min 400×600px recommended)"
+            banners={businessDesktopBanners}
+            onToggle={handleToggle}
+            onDelete={handleDelete}
+          />
+          <BannerSection
+            title="Business Mobile Banners"
+            icon={<Smartphone size={16} />}
+            hint="Shown on /register/business top banner on mobile (landscape, min 300×150px recommended)"
+            banners={businessMobileBanners}
+            onToggle={handleToggle}
+            onDelete={handleDelete}
+          />
         </>
       )}
 
@@ -197,10 +215,12 @@ const AuthBannerManagement = () => {
               {/* Banner type selector */}
               <div className="form-groups">
                 <label>Banner Type</label>
-                <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   {[
                     { value: "desktop", label: "Desktop", icon: Monitor, hint: "Left panel on desktop (portrait)" },
                     { value: "mobile", label: "Mobile", icon: Smartphone, hint: "Top banner on mobile (landscape)" },
+                    { value: "business_desktop", label: "Business Web", icon: Monitor, hint: "Business registration desktop" },
+                    { value: "business_mobile", label: "Business Mobile", icon: Smartphone, hint: "Business registration mobile" },
                   ].map(({ value, label, icon: Icon, hint }) => (
                     <button
                       key={value}

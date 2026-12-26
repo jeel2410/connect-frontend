@@ -2181,9 +2181,11 @@ export const getDashboardStats = async () => {
   }
 };
 
-export const getTrafficSources = async () => {
+export const getTrafficSources = async (days = '7') => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/traffic-sources`, {
+    const params = new URLSearchParams();
+    if (days !== undefined && days !== null) params.set('days', String(days));
+    const response = await fetch(`${API_BASE_URL}/api/admin/traffic-sources?${params.toString()}`, {
       method: "GET",
       headers: getAuthHeaders(),
     });
@@ -2207,9 +2209,10 @@ export const getTrafficSources = async () => {
   }
 };
 
-export const getTrafficSourceTrend = async (source) => {
+export const getTrafficSourceTrend = async (source, days = 7) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/traffic-sources/trend?source=${encodeURIComponent(source)}`, {
+    const params = new URLSearchParams({ source: source || '', days: String(days) });
+    const response = await fetch(`${API_BASE_URL}/api/admin/traffic-sources/trend?${params.toString()}`, {
       method: "GET",
       headers: getAuthHeaders(),
     });
@@ -2231,6 +2234,57 @@ export const getTrafficSourceTrend = async (source) => {
     console.error("Error fetching traffic source trend:", error);
     throw error;
   }
+};
+
+export const getMyTrafficSources = async (days = '7') => {
+  const params = new URLSearchParams();
+  if (days !== undefined && days !== null) params.set('days', String(days));
+  const response = await fetch(`${API_BASE_URL}/api/user/traffic-sources?${params.toString()}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to fetch assigned traffic source stats");
+  return data;
+};
+
+export const getMyTrafficSourceTrend = async (days = 7) => {
+  const params = new URLSearchParams({ days: String(days) });
+  const response = await fetch(`${API_BASE_URL}/api/user/traffic-sources/trend?${params.toString()}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to fetch assigned traffic source trend");
+  return data;
+};
+
+export const assignUserTrafficSource = async (userId, trafficSource) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}/assign-traffic-source`, {
+    method: "PUT",
+    headers: {
+      ...getAuthHeaders(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ trafficSource }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to assign traffic source");
+  return data;
+};
+
+export const assignTrafficSourceByPhone = async (phoneNumber, trafficSource) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/traffic-sources/assign-by-phone`, {
+    method: "PUT",
+    headers: {
+      ...getAuthHeaders(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ phoneNumber, trafficSource }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to assign traffic source");
+  return data;
 };
 
 export const getStatsTrend = async (statId) => {
@@ -2919,6 +2973,58 @@ export const sendTestIncompleteProfileEmail = async (data) => {
     console.error("Error sending test incomplete profile email:", error);
     throw error;
   }
+};
+
+export const getBroadcastMailerSettings = async () => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/notifications/mailer-settings`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to fetch mailer settings");
+  return data;
+};
+
+export const saveIncompleteProfileSchedule = async (payload) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/notifications/incomplete-profile-schedule`, {
+    method: "PUT",
+    headers: {
+      ...getAuthHeaders(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to save schedule");
+  return data;
+};
+
+export const saveCompletedProfileSchedule = async (payload) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/notifications/completed-profile-schedule`, {
+    method: "PUT",
+    headers: {
+      ...getAuthHeaders(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to save schedule");
+  return data;
+};
+
+export const saveIncompleteProfileSmsSchedule = async (payload) => {
+  const response = await fetch(`${API_BASE_URL}/api/admin/notifications/incomplete-profile-sms-schedule`, {
+    method: "PUT",
+    headers: {
+      ...getAuthHeaders(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to save schedule");
+  return data;
 };
 
 export const getCompletedProfileEmailCount = async (days = "all") => {

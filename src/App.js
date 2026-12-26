@@ -116,6 +116,14 @@ function App() {
               </PublicRoute>
             }
           />
+          <Route
+            path="/register/business"
+            element={
+              <PublicRoute>
+                <Register isBusiness />
+              </PublicRoute>
+            }
+          />
           <Route path="/otp-verification" element={<OtpVerification />} />
           <Route path="/email-verification" element={<EmailVerification />} />
           <Route

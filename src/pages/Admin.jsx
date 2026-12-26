@@ -25,9 +25,11 @@ import MailerAnalytics from "../component/Admin/MailerAnalytics";
 import SharePrompts from "../component/Admin/SharePrompts";
 import QueryAnalytics from "../component/Admin/QueryAnalytics";
 import "../styles/admin.css";
+import { isAdmin, hasAssignedTrafficSource } from "../utils/auth";
 
 const Admin = () => {
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const isTrafficSourceOnly = !isAdmin() && hasAssignedTrafficSource();
+  const [activeTab, setActiveTab] = useState(isTrafficSourceOnly ? "traffic-sources" : "dashboard");
 
   const currentRegField = REGISTRATION_FIELD_ITEMS.find((f) => f.id === activeTab);
   const isRegField = Boolean(currentRegField) || activeTab === "registration-fields";
@@ -37,7 +39,7 @@ const Admin = () => {
     <div className="admin-page">
       <Header />
       <div className="admin-layout">
-        <AdminSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+        <AdminSidebar activeTab={activeTab} setActiveTab={setActiveTab} isTrafficSourceOnly={isTrafficSourceOnly} />
         <div className="admin-main-content">
           {activeTab !== "share-prompts" && activeTab !== "query-analytics" && activeTab !== "mailer-analytics" && (
             <div className="admin-content-header">

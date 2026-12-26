@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Send, Mail, AlertCircle, CheckCircle, Bell, MessageSquare, Users, Download, X } from "lucide-react";
+import { Send, Mail, AlertCircle, CheckCircle, Bell, MessageSquare, Users, Download, X, Calendar } from "lucide-react";
 import { 
   broadcastNotification,
   broadcastOfferEmail, 
@@ -16,7 +16,11 @@ import {
   sendTestIncompleteProfileEmail,
   getCompletedProfileEmailCount,
   sendCompletedProfileEmailBroadcast,
-  sendTestCompletedProfileEmail
+  sendTestCompletedProfileEmail,
+  getBroadcastMailerSettings,
+  saveIncompleteProfileSchedule,
+  saveCompletedProfileSchedule,
+  saveIncompleteProfileSmsSchedule
 } from "../../utils/adminApi";
 import { getCookie, getUserProfile } from "../../utils/auth";
 import API_BASE_URL from "../../utils/config";
@@ -417,9 +421,22 @@ function PushSection() {
 
 // ─── Offer Email Section ─────────────────────────────────────────────────────
 
-function OfferEmailSection() {
+function OfferEmailSection({ savedSettings }) {
   const [formData, setFormData] = useState({ days: "all", title: "", description: "" });
   const [useTemplate, setUseTemplate] = useState(true);
+
+  useEffect(() => {
+    if (savedSettings) {
+      setFormData((prev) => ({
+        days: savedSettings.days || prev.days || "all",
+        title: savedSettings.title !== undefined ? savedSettings.title : prev.title,
+        description: savedSettings.description !== undefined ? savedSettings.description : prev.description,
+      }));
+      if (savedSettings.useTemplate !== undefined) {
+        setUseTemplate(Boolean(savedSettings.useTemplate));
+      }
+    }
+  }, [savedSettings]);
   const [userCount, setUserCount] = useState(0);
   const [loadingCount, setLoadingCount] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -506,7 +523,6 @@ function OfferEmailSection() {
       if (response.success) {
         const { sent = 0, skipped = 0 } = response.data || {};
         setSuccessMsg(`Offer email sent to ${sent} user${sent !== 1 ? "s" : ""}${skipped > 0 ? ` (${skipped} skipped — no email on file)` : ""}.`);
-        setFormData({ ...formData, title: "", description: "" });
         setTimeout(() => setSuccessMsg(null), 8000);
       } else {
         setError(response.message || "Failed to send offer email");
@@ -751,26 +767,220 @@ function OfferEmailSection() {
   );
 }
 
-// ─── Incomplete Profile SMS Section ───────────────────────────────────────────
-// NOTE: No message input field is required on the frontend because the broadcast SMS
-// is sent directly via the pre-approved MyToday BulkSMS template on the backend.
-function IncompleteProfileSmsSection() {
-  const initialStage = INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
+const SCHEDULE_DAYS = [
+  { label: "Mon", value: 1 },
+  { label: "Tue", value: 2 },
+  { label: "Wed", value: 3 },
+  { label: "Thu", value: 4 },
+  { label: "Fri", value: 5 },
+  { label: "Sat", value: 6 },
+  { label: "Sun", value: 0 },
+];
+
+const SCHEDULE_TIME_OPTIONS = Array.from({ length: 30 }, (_, idx) => {
+  const totalMins = 8 * 60 + idx * 30; // 08:00 AM to 10:30 PM IST
+  const h24 = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  const value = `${String(h24).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const label = `${String(h12).padStart(2, "0")}:${String(mins).padStart(2, "0")} ${period}`;
+  return { value, label };
+});
+
+function SchedulePanel({
+  title = "Schedule Mailer",
+  subtitle = "Choose days and time to automatically send this mailer.",
+  daysOfWeek,
+  onToggleDay,
+  sendTime,
+  onChangeTime,
+}) {
+  return (
+    <div
+      style={{
+        background: "#FFFBF5",
+        border: "1px solid #FED7AA",
+        borderRadius: 12,
+        padding: "16px 18px",
+        marginBottom: 20,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+        <Calendar size={17} style={{ color: "#EA650A" }} />
+        <span style={{ fontSize: 14, fontWeight: 700, color: "#09122E" }}>
+          {title}
+        </span>
+        <span style={{ fontSize: 12.5, color: "#64748B" }}>
+          {subtitle}
+        </span>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 320px" }}>
+          <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#09122E", marginBottom: 8 }}>
+            Days <span style={{ color: "#EA650A" }}>*</span>
+          </label>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            {SCHEDULE_DAYS.map((d) => {
+              const checked = daysOfWeek.includes(d.value);
+              return (
+                <label
+                  key={d.value}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    color: "#1E293B",
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggleDay(d.value)}
+                    style={{ width: 15, height: 15, accentColor: "#EA650A", cursor: "pointer" }}
+                  />
+                  <span>{d.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ minWidth: 160, borderLeft: "1px solid #FDE68A", paddingLeft: 16 }}>
+          <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#09122E", marginBottom: 8 }}>
+            Time <span style={{ color: "#EA650A" }}>*</span>
+          </label>
+          <select
+            value={sendTime}
+            onChange={(e) => onChangeTime(e.target.value)}
+            style={{
+              width: "100%",
+              padding: "8px 12px",
+              borderRadius: 8,
+              border: "1px solid #CBD5E1",
+              background: "#FFFFFF",
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: "#0F172A",
+              cursor: "pointer",
+              outline: "none",
+            }}
+          >
+            {SCHEDULE_TIME_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const OTP_VERIFIED_STAGE_OPTION = {
+  value: "otp_verified",
+  label: "Just Done OTP Verification",
+  smsHint: "Users who have only completed OTP verification (Step 1) and no other stage yet",
+};
+
+// ─── Incomplete Profile Whatsapp Notification Section ───────────────────────────
+function IncompleteProfileSmsSection({ savedSettings }) {
+  const stageOptions = [OTP_VERIFIED_STAGE_OPTION, ...INCOMPLETE_EMAIL_STAGE_OPTIONS];
+  const initialStage = stageOptions[0];
   const [formData, setFormData] = useState({ stage: initialStage.value, days: "all" });
   const [userCount, setUserCount] = useState(0);
   const [loadingCount, setLoadingCount] = useState(false);
+
+  const [scheduleMap, setScheduleMap] = useState({});
+  const [scheduleDaysOfWeek, setScheduleDaysOfWeek] = useState([]);
+  const [scheduleSendTime, setScheduleSendTime] = useState("10:00");
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
-  // Test SMS states
+  // Test Whatsapp states
   const [showTestModal, setShowTestModal] = useState(false);
   const [testPhone, setTestPhone] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
   const [testFeedback, setTestFeedback] = useState({ type: "", message: "" });
 
-  const activeStageMeta = INCOMPLETE_EMAIL_STAGE_OPTIONS.find(o => o.value === formData.stage) || INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
+  const activeStageMeta = stageOptions.find(o => o.value === formData.stage) || stageOptions[0];
+
+  useEffect(() => {
+    if (savedSettings && typeof savedSettings === "object") {
+      setScheduleMap(savedSettings);
+      const stageCfg = savedSettings[formData.stage];
+      if (stageCfg) {
+        if (stageCfg.days) setFormData((prev) => ({ ...prev, days: stageCfg.days }));
+        if (stageCfg.schedule) {
+          setScheduleDaysOfWeek(Array.isArray(stageCfg.schedule.daysOfWeek) ? stageCfg.schedule.daysOfWeek : []);
+          setScheduleSendTime(stageCfg.schedule.sendTime || "10:00");
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSettings]);
+
+  const handleStageChange = (newStage) => {
+    const savedStageCfg = scheduleMap?.[newStage];
+    setFormData((prev) => ({
+      ...prev,
+      stage: newStage,
+      days: savedStageCfg?.days || prev.days,
+    }));
+    setScheduleDaysOfWeek(Array.isArray(savedStageCfg?.schedule?.daysOfWeek) ? savedStageCfg.schedule.daysOfWeek : []);
+    setScheduleSendTime(savedStageCfg?.schedule?.sendTime || "10:00");
+    setError(null);
+    setSuccessMsg(null);
+  };
+
+  const handleToggleScheduleDay = (dayVal) => {
+    setScheduleDaysOfWeek((prev) =>
+      prev.includes(dayVal) ? prev.filter((d) => d !== dayVal) : [...prev, dayVal]
+    );
+  };
+
+  const handleSaveSchedule = async () => {
+    try {
+      setSavingSchedule(true);
+      setError(null);
+      setSuccessMsg(null);
+      const res = await saveIncompleteProfileSmsSchedule({
+        stage: formData.stage,
+        days: formData.days,
+        schedule: {
+          isEnabled: scheduleDaysOfWeek.length > 0,
+          daysOfWeek: scheduleDaysOfWeek,
+          sendTime: scheduleSendTime,
+        },
+      });
+      if (res.success) {
+        if (res.data?.settings?.incompleteProfileSms) {
+          setScheduleMap(res.data.settings.incompleteProfileSms);
+        }
+        setSuccessMsg(
+          scheduleDaysOfWeek.length > 0
+            ? `Notification schedule saved for "${activeStageMeta.label}".`
+            : `Notification schedule cleared for "${activeStageMeta.label}".`
+        );
+        setTimeout(() => setSuccessMsg(null), 6000);
+      } else {
+        setError(res.message || "Failed to save schedule");
+      }
+    } catch (err) {
+      setError(err.message || "Failed to save schedule");
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
 
   const handleOpenTestModal = () => {
     setTestPhone(getDefaultTestPhone());
@@ -788,13 +998,13 @@ function IncompleteProfileSmsSection() {
         phoneNumber: testPhone.trim()
       });
       if (response.success) {
-        setTestFeedback({ type: "success", message: "Test SMS sent successfully to " + testPhone });
+        setTestFeedback({ type: "success", message: "Test Whatsapp sent successfully to " + testPhone });
         setTimeout(() => setShowTestModal(false), 2000);
       } else {
-        setTestFeedback({ type: "error", message: response.message || "Failed to send test SMS" });
+        setTestFeedback({ type: "error", message: response.message || "Failed to send test Whatsapp" });
       }
     } catch (err) {
-      setTestFeedback({ type: "error", message: err.message || "Failed to send test SMS" });
+      setTestFeedback({ type: "error", message: err.message || "Failed to send test Whatsapp" });
     } finally {
       setSendingTest(false);
     }
@@ -835,27 +1045,27 @@ function IncompleteProfileSmsSection() {
         stage: formData.stage
       });
       if (response.success) {
-        setSuccessMsg(`SMS broadcast initiated to ${response.data?.sent || userCount} users!`);
+        setSuccessMsg(`Whatsapp notification initiated to ${response.data?.sent || userCount} users!`);
         setTimeout(() => setSuccessMsg(null), 8000);
       } else {
-        setError(response.message || "Failed to send SMS broadcast");
+        setError(response.message || "Failed to send Whatsapp notification");
       }
     } catch (err) {
-      setError(err.message || "Failed to send SMS broadcast. Please try again.");
+      setError(err.message || "Failed to send Whatsapp notification. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div style={{ background: "#fff", border: "1px solid #E4E6EB", borderRadius: 14, padding: "28px 32px", marginBottom: 24 }}>
+    <div style={{ background: "#fff", border: "1px solid #86EFAC", borderRadius: 14, padding: "28px 32px", marginBottom: 24 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
         <div style={{ width: 36, height: 36, borderRadius: 10, background: "#F5F3FF", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <MessageSquare size={18} style={{ color: "#7C3AED" }} />
         </div>
         <div>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#09122E", fontFamily: "Basier Square, sans-serif" }}>Incomplete Profile SMS</h3>
-          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>Send an SMS reminder to users by onboarding completion stage</p>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#09122E", fontFamily: "Basier Square, sans-serif" }}>Incomplete Profile Whatsapp Notification</h3>
+          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>Send a Whatsapp reminder to users by onboarding completion stage</p>
         </div>
       </div>
 
@@ -870,14 +1080,10 @@ function IncompleteProfileSmsSection() {
             <select
               className="form-input"
               value={formData.stage}
-              onChange={(e) => {
-                setFormData({ ...formData, stage: e.target.value });
-                setError(null);
-                setSuccessMsg(null);
-              }}
+              onChange={(e) => handleStageChange(e.target.value)}
               disabled={submitting}
             >
-              {INCOMPLETE_EMAIL_STAGE_OPTIONS.map((opt) => (
+              {stageOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
@@ -915,12 +1121,26 @@ function IncompleteProfileSmsSection() {
           </div>
         </div>
 
+        <SchedulePanel
+          title="Schedule Notification"
+          subtitle="Choose days and time to automatically send this notification."
+          daysOfWeek={scheduleDaysOfWeek}
+          onToggleDay={handleToggleScheduleDay}
+          sendTime={scheduleSendTime}
+          onChangeTime={setScheduleSendTime}
+        />
+
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <button type="submit" className="btn-primary" disabled={submitting || userCount === 0} style={{ background: "#7C3AED" }}
-            onMouseEnter={e => { if (!submitting && userCount > 0) e.currentTarget.style.background = "#6D28D9"; }}
-            onMouseLeave={e => { e.currentTarget.style.background = "#7C3AED"; }}>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={submitting || userCount === 0}
+            style={{ background: "#BBF7D0", color: "#14532D", border: "1px solid #86EFAC" }}
+            onMouseEnter={e => { if (!submitting && userCount > 0) e.currentTarget.style.background = "#86EFAC"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "#BBF7D0"; }}
+          >
             <Send size={15} />
-            {submitting ? "Sending SMS..." : "Send SMS Broadcast"}
+            {submitting ? "Sending Whatsapp..." : "Send Whatsapp Notification"}
           </button>
 
           <button
@@ -946,7 +1166,33 @@ function IncompleteProfileSmsSection() {
             onMouseLeave={e => { e.currentTarget.style.background = "#F5F3FF"; }}
           >
             <MessageSquare size={15} />
-            Test SMS
+            Test Whatsapp
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveSchedule}
+            disabled={savingSchedule || submitting}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 20px",
+              borderRadius: 8,
+              border: "none",
+              background: "#7C3AED",
+              color: "#FFFFFF",
+              fontWeight: 600,
+              fontSize: 14,
+              cursor: savingSchedule ? "not-allowed" : "pointer",
+              opacity: savingSchedule ? 0.75 : 1,
+              transition: "background 0.2s",
+            }}
+            onMouseEnter={e => { if (!savingSchedule) e.currentTarget.style.background = "#6D28D9"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "#7C3AED"; }}
+          >
+            <Calendar size={15} />
+            {savingSchedule ? "Saving..." : "Schedule"}
           </button>
         </div>
       </form>
@@ -954,7 +1200,7 @@ function IncompleteProfileSmsSection() {
       <TestModal
         isOpen={showTestModal}
         onClose={() => setShowTestModal(false)}
-        title="Send Test Incomplete Profile SMS"
+        title="Send Test Incomplete Profile Whatsapp"
         label="Test Mobile Number"
         placeholder="e.g. 9876543210"
         value={testPhone}
@@ -963,14 +1209,14 @@ function IncompleteProfileSmsSection() {
         loading={sendingTest}
         feedback={testFeedback}
         icon={MessageSquare}
-        buttonText="Send Test SMS"
+        buttonText="Send Test Whatsapp"
       />
 
       <PasscodeModal
         isOpen={showPasscodeModal}
         onClose={() => setShowPasscodeModal(false)}
         onConfirm={executeSend}
-        actionTitle={`Incomplete Profile SMS (${activeStageMeta.label})`}
+        actionTitle={`Incomplete Profile Whatsapp Notification (${activeStageMeta.label})`}
         requiredPasscode="5533"
       />
     </div>
@@ -1014,13 +1260,13 @@ function GeneralSmsSection() {
         templateId: formData.templateId.trim()
       });
       if (response.success) {
-        setTestFeedback({ type: "success", message: "Test SMS sent successfully to " + testPhone });
+        setTestFeedback({ type: "success", message: "Test Whatsapp sent successfully to " + testPhone });
         setTimeout(() => setShowTestModal(false), 2000);
       } else {
-        setTestFeedback({ type: "error", message: response.message || "Failed to send test SMS" });
+        setTestFeedback({ type: "error", message: response.message || "Failed to send test Whatsapp" });
       }
     } catch (err) {
-      setTestFeedback({ type: "error", message: err.message || "Failed to send test SMS" });
+      setTestFeedback({ type: "error", message: err.message || "Failed to send test Whatsapp" });
     } finally {
       setSendingTest(false);
     }
@@ -1079,14 +1325,14 @@ function GeneralSmsSection() {
   };
 
   return (
-    <div style={{ background: "#fff", border: "1px solid #E4E6EB", borderRadius: 14, padding: "28px 32px", marginBottom: 24 }}>
+    <div style={{ background: "#fff", border: "1px solid #86EFAC", borderRadius: 14, padding: "28px 32px", marginBottom: 24 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
         <div style={{ width: 36, height: 36, borderRadius: 10, background: "#FDF2F8", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <MessageSquare size={18} style={{ color: "#DB2777" }} />
         </div>
         <div>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#09122E", fontFamily: "Basier Square, sans-serif" }}>General SMS Broadcast</h3>
-          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>Send an SMS to active users based on their recent activity</p>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "#09122E", fontFamily: "Basier Square, sans-serif" }}>General Whatsapp Notification</h3>
+          <p style={{ margin: 0, fontSize: 13, color: "#777E90" }}>Send a Whatsapp notification to active users based on their recent activity</p>
         </div>
       </div>
 
@@ -1126,12 +1372,12 @@ function GeneralSmsSection() {
         </div>
 
         <div className="form-groups">
-          <label>SMS Message</label>
+          <label>Whatsapp Message</label>
           <textarea
             className="form-input"
             value={formData.message}
             onChange={(e) => { setFormData({ ...formData, message: e.target.value }); setError(null); }}
-            placeholder="Enter your SMS message here..."
+            placeholder="Enter your Whatsapp message here..."
             rows={3}
             disabled={submitting}
             style={{ resize: "vertical" }}
@@ -1154,11 +1400,16 @@ function GeneralSmsSection() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <button type="submit" className="btn-primary" disabled={submitting || userCount === 0} style={{ background: "#DB2777" }}
-            onMouseEnter={e => { if (!submitting && userCount > 0) e.currentTarget.style.background = "#BE185D"; }}
-            onMouseLeave={e => { e.currentTarget.style.background = "#DB2777"; }}>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={submitting || userCount === 0}
+            style={{ background: "#BBF7D0", color: "#14532D", border: "1px solid #86EFAC" }}
+            onMouseEnter={e => { if (!submitting && userCount > 0) e.currentTarget.style.background = "#86EFAC"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "#BBF7D0"; }}
+          >
             <Send size={15} />
-            {submitting ? "Sending SMS..." : "Send SMS Broadcast"}
+            {submitting ? "Sending Whatsapp..." : "Send Whatsapp Notification"}
           </button>
 
           <button
@@ -1184,7 +1435,7 @@ function GeneralSmsSection() {
             onMouseLeave={e => { e.currentTarget.style.background = "#FDF2F8"; }}
           >
             <MessageSquare size={15} />
-            Test SMS
+            Test Whatsapp
           </button>
         </div>
       </form>
@@ -1192,7 +1443,7 @@ function GeneralSmsSection() {
       <TestModal
         isOpen={showTestModal}
         onClose={() => setShowTestModal(false)}
-        title="Send Test General SMS"
+        title="Send Test General Whatsapp"
         label="Test Mobile Number"
         placeholder="e.g. 9876543210"
         value={testPhone}
@@ -1201,14 +1452,14 @@ function GeneralSmsSection() {
         loading={sendingTest}
         feedback={testFeedback}
         icon={MessageSquare}
-        buttonText="Send Test SMS"
+        buttonText="Send Test Whatsapp"
       />
 
       <PasscodeModal
         isOpen={showPasscodeModal}
         onClose={() => setShowPasscodeModal(false)}
         onConfirm={executeSend}
-        actionTitle="General SMS Broadcast"
+        actionTitle="General Whatsapp Notification"
       />
     </div>
   );
@@ -1288,7 +1539,7 @@ const INCOMPLETE_EMAIL_STAGE_OPTIONS = [
   }
 ];
 
-function IncompleteProfileEmailSection() {
+function IncompleteProfileEmailSection({ savedSettings }) {
   const initialStage = INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
   const [stage, setStage] = useState(initialStage.value);
   const [days, setDays] = useState("all");
@@ -1296,6 +1547,11 @@ function IncompleteProfileEmailSection() {
   const [htmlContent, setHtmlContent] = useState(initialStage.defaultBody);
   const [userCount, setUserCount] = useState(0);
   const [loadingCount, setLoadingCount] = useState(false);
+
+  const [scheduleMap, setScheduleMap] = useState({});
+  const [scheduleDaysOfWeek, setScheduleDaysOfWeek] = useState([]);
+  const [scheduleSendTime, setScheduleSendTime] = useState("10:00");
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -1308,6 +1564,23 @@ function IncompleteProfileEmailSection() {
   const [testFeedback, setTestFeedback] = useState({ type: "", message: "" });
 
   const activeStageMeta = INCOMPLETE_EMAIL_STAGE_OPTIONS.find(o => o.value === stage) || INCOMPLETE_EMAIL_STAGE_OPTIONS[0];
+
+  useEffect(() => {
+    if (savedSettings && typeof savedSettings === "object") {
+      setScheduleMap(savedSettings);
+      const stageCfg = savedSettings[stage];
+      if (stageCfg) {
+        if (stageCfg.subject) setSubject(stageCfg.subject);
+        if (stageCfg.htmlContent) setHtmlContent(stageCfg.htmlContent);
+        if (stageCfg.days) setDays(stageCfg.days);
+        if (stageCfg.schedule) {
+          setScheduleDaysOfWeek(Array.isArray(stageCfg.schedule.daysOfWeek) ? stageCfg.schedule.daysOfWeek : []);
+          setScheduleSendTime(stageCfg.schedule.sendTime || "10:00");
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSettings]);
 
   useEffect(() => {
     const fetchCount = async () => {
@@ -1330,10 +1603,58 @@ function IncompleteProfileEmailSection() {
     setStage(newStage);
     setError(null);
     setSuccessMsg(null);
+    const savedStageCfg = scheduleMap?.[newStage];
     const matched = INCOMPLETE_EMAIL_STAGE_OPTIONS.find(o => o.value === newStage);
-    if (matched) {
-      setSubject(matched.defaultSubject);
-      setHtmlContent(matched.defaultBody);
+    setSubject(savedStageCfg?.subject || matched?.defaultSubject || "");
+    setHtmlContent(savedStageCfg?.htmlContent || matched?.defaultBody || "");
+    setDays(savedStageCfg?.days || "all");
+    setScheduleDaysOfWeek(Array.isArray(savedStageCfg?.schedule?.daysOfWeek) ? savedStageCfg.schedule.daysOfWeek : []);
+    setScheduleSendTime(savedStageCfg?.schedule?.sendTime || "10:00");
+  };
+
+  const handleToggleScheduleDay = (dayVal) => {
+    setScheduleDaysOfWeek((prev) =>
+      prev.includes(dayVal) ? prev.filter((d) => d !== dayVal) : [...prev, dayVal]
+    );
+  };
+
+  const handleSaveSchedule = async () => {
+    if (!subject.trim()) return setError("Please enter an email subject before scheduling");
+    if (!htmlContent.trim()) return setError("Please enter the email content before scheduling");
+
+    try {
+      setSavingSchedule(true);
+      setError(null);
+      setSuccessMsg(null);
+      const isEnabled = scheduleDaysOfWeek.length > 0;
+      const res = await saveIncompleteProfileSchedule({
+        stage,
+        days,
+        subject: subject.trim(),
+        htmlContent: htmlContent.trim(),
+        schedule: {
+          isEnabled,
+          daysOfWeek: scheduleDaysOfWeek,
+          sendTime: scheduleSendTime,
+        },
+      });
+      if (res.success) {
+        if (res.data?.settings?.incompleteProfile) {
+          setScheduleMap(res.data.settings.incompleteProfile);
+        }
+        setSuccessMsg(
+          isEnabled
+            ? `Schedule & template saved for "${activeStageMeta.label}".`
+            : `Schedule cleared and template saved for "${activeStageMeta.label}".`
+        );
+        setTimeout(() => setSuccessMsg(null), 6000);
+      } else {
+        setError(res.message || "Failed to save schedule");
+      }
+    } catch (err) {
+      setError(err.message || "Failed to save schedule");
+    } finally {
+      setSavingSchedule(false);
     }
   };
 
@@ -1495,6 +1816,16 @@ function IncompleteProfileEmailSection() {
           </p>
         </div>
 
+        {/* Schedule Mailer Panel matching Broadcast Mailer Scheduling Panel */}
+        <SchedulePanel
+          title="Schedule Mailer"
+          subtitle="Choose days and time to automatically send this mailer."
+          daysOfWeek={scheduleDaysOfWeek}
+          onToggleDay={handleToggleScheduleDay}
+          sendTime={scheduleSendTime}
+          onChangeTime={setScheduleSendTime}
+        />
+
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <button
             type="submit"
@@ -1532,6 +1863,32 @@ function IncompleteProfileEmailSection() {
           >
             <Send size={15} />
             Test Mail
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveSchedule}
+            disabled={savingSchedule || submitting}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 20px",
+              borderRadius: 8,
+              border: "none",
+              background: "#7C3AED",
+              color: "#FFFFFF",
+              fontWeight: 600,
+              fontSize: 14,
+              cursor: savingSchedule ? "not-allowed" : "pointer",
+              opacity: savingSchedule ? 0.75 : 1,
+              transition: "background 0.2s",
+            }}
+            onMouseEnter={e => { if (!savingSchedule) e.currentTarget.style.background = "#6D28D9"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "#7C3AED"; }}
+          >
+            <Calendar size={15} />
+            {savingSchedule ? "Saving..." : "Schedule"}
           </button>
         </div>
       </form>
@@ -1585,10 +1942,65 @@ const DEFAULT_COMPLETED_PROFILE_BODY = `<h2 style="margin:0 0 8px;color:#081332;
   Head over to the <strong>Ask AI</strong> tab today and enable <strong>Auto Connect</strong> in one click.
 </p>`;
 
-function CompletedProfileEmailSection() {
+function CompletedProfileEmailSection({ savedSettings }) {
   const [days, setDays] = useState("all");
   const [subject, setSubject] = useState(DEFAULT_COMPLETED_PROFILE_SUBJECT);
   const [htmlContent, setHtmlContent] = useState(DEFAULT_COMPLETED_PROFILE_BODY);
+  const [scheduleDaysOfWeek, setScheduleDaysOfWeek] = useState([]);
+  const [scheduleSendTime, setScheduleSendTime] = useState("10:00");
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
+  useEffect(() => {
+    if (savedSettings) {
+      if (savedSettings.subject) setSubject(savedSettings.subject);
+      if (savedSettings.htmlContent) setHtmlContent(savedSettings.htmlContent);
+      if (savedSettings.days) setDays(savedSettings.days);
+      if (savedSettings.schedule) {
+        setScheduleDaysOfWeek(Array.isArray(savedSettings.schedule.daysOfWeek) ? savedSettings.schedule.daysOfWeek : []);
+        setScheduleSendTime(savedSettings.schedule.sendTime || "10:00");
+      }
+    }
+  }, [savedSettings]);
+
+  const handleToggleScheduleDay = (dayVal) => {
+    setScheduleDaysOfWeek((prev) =>
+      prev.includes(dayVal) ? prev.filter((d) => d !== dayVal) : [...prev, dayVal]
+    );
+  };
+
+  const handleSaveSchedule = async () => {
+    if (!subject.trim()) return setError("Please enter an email subject before saving schedule");
+    if (!htmlContent.trim()) return setError("Please enter the email message content before saving schedule");
+    try {
+      setSavingSchedule(true);
+      setError(null);
+      setSuccessMsg(null);
+      const res = await saveCompletedProfileSchedule({
+        days,
+        subject: subject.trim(),
+        htmlContent: htmlContent.trim(),
+        schedule: {
+          isEnabled: scheduleDaysOfWeek.length > 0,
+          daysOfWeek: scheduleDaysOfWeek,
+          sendTime: scheduleSendTime,
+        },
+      });
+      if (res.success) {
+        setSuccessMsg(
+          scheduleDaysOfWeek.length > 0
+            ? "Schedule & template saved for Completed Profile Mailer."
+            : "Schedule cleared and template saved for Completed Profile Mailer."
+        );
+        setTimeout(() => setSuccessMsg(null), 6000);
+      } else {
+        setError(res.message || "Failed to save schedule");
+      }
+    } catch (err) {
+      setError(err.message || "Failed to save schedule");
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
   const [userCount, setUserCount] = useState(0);
   const [loadingCount, setLoadingCount] = useState(false);
 
@@ -1784,7 +2196,42 @@ function CompletedProfileEmailSection() {
           />
         </div>
 
+        <SchedulePanel
+          title="Schedule Mailer"
+          subtitle="Choose days and time to automatically send this mailer."
+          daysOfWeek={scheduleDaysOfWeek}
+          onToggleDay={handleToggleScheduleDay}
+          sendTime={scheduleSendTime}
+          onChangeTime={setScheduleSendTime}
+        />
+
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={handleSaveSchedule}
+            disabled={savingSchedule || submitting}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 20px",
+              borderRadius: 10,
+              border: "none",
+              background: "#7C3AED",
+              color: "#FFFFFF",
+              fontWeight: 600,
+              fontSize: 14,
+              cursor: savingSchedule ? "not-allowed" : "pointer",
+              opacity: savingSchedule ? 0.75 : 1,
+              transition: "background 0.2s",
+            }}
+            onMouseEnter={e => { if (!savingSchedule) e.currentTarget.style.background = "#6D28D9"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "#7C3AED"; }}
+          >
+            <Calendar size={16} />
+            {savingSchedule ? "Saving..." : "Schedule"}
+          </button>
+
           <button
             type="button"
             className="btn-secondary"
@@ -1864,6 +2311,20 @@ function CompletedProfileEmailSection() {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function BroadcastNotification() {
+  const [mailerSettings, setMailerSettings] = useState(null);
+
+  useEffect(() => {
+    getBroadcastMailerSettings()
+      .then((res) => {
+        if (res?.success && res.data?.settings) {
+          setMailerSettings(res.data.settings);
+        }
+      })
+      .catch((err) => {
+        console.error("Error loading broadcast mailer settings:", err);
+      });
+  }, []);
+
   return (
     <div className="admin-section">
       <div className="admin-section-header" style={{ marginBottom: 28 }}>
@@ -1873,12 +2334,12 @@ export default function BroadcastNotification() {
       </div>
 
       <div style={{ maxWidth: 720 }}>
-        <CompletedProfileEmailSection />
-        <IncompleteProfileEmailSection />
+        <CompletedProfileEmailSection savedSettings={mailerSettings?.completedProfile} />
+        <IncompleteProfileEmailSection savedSettings={mailerSettings?.incompleteProfile} />
         <GeneralSmsSection />
-        <IncompleteProfileSmsSection />
+        <IncompleteProfileSmsSection savedSettings={mailerSettings?.incompleteProfileSms} />
         <PushSection />
-        <OfferEmailSection />
+        <OfferEmailSection savedSettings={mailerSettings?.offerEmail} />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Search, Mail, Phone, ChevronLeft, ChevronRight, SlidersHorizontal, X, FileText, CheckCircle2, Pencil, Check } from "lucide-react";
-import { getUsers, toggleUserStatus, deleteUser, approveBusiness, rejectBusiness, downloadBusinessDocument, updateBusinessName } from "../../utils/adminApi";
+import { Search, Mail, Phone, ChevronLeft, ChevronRight, SlidersHorizontal, X, FileText, CheckCircle2, Pencil, Check, BarChart3 } from "lucide-react";
+import { getUsers, toggleUserStatus, deleteUser, approveBusiness, rejectBusiness, downloadBusinessDocument, updateBusinessName, assignUserTrafficSource, getTrafficSources } from "../../utils/adminApi";
 import API_BASE_URL from "../../utils/config";
 import { getCookie } from "../../utils/auth";
 import { toast } from "react-toastify";
@@ -25,6 +25,11 @@ const BusinessManagement = () => {
   const [editingNameId, setEditingNameId] = useState(null);
   const [editingNameValue, setEditingNameValue] = useState("");
   const [savingName, setSavingName] = useState(false);
+
+  const [availableSources, setAvailableSources] = useState([]);
+  const [assignModalBiz, setAssignModalBiz] = useState(null);
+  const [assignSourceInput, setAssignSourceInput] = useState("");
+  const [savingAssign, setSavingAssign] = useState(false);
 
   // Filter option lists
   const [cities, setCities] = useState([]);
@@ -70,6 +75,13 @@ const BusinessManagement = () => {
     };
 
     fetchFilterOptions();
+
+    getTrafficSources("all")
+      .then((res) => {
+        const list = res?.data?.stats || (Array.isArray(res?.data) ? res.data : []);
+        setAvailableSources(list.map((s) => s.trafficSource).filter(Boolean));
+      })
+      .catch(() => {});
   }, []);
 
   // Fetch businesses from API
@@ -495,7 +507,30 @@ const BusinessManagement = () => {
                       </div>
                     </td>
                     <td>
-                      <div style={{ display: "flex", gap: "8px" }}>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                        <button
+                          onClick={() => {
+                            setAssignModalBiz(biz);
+                            setAssignSourceInput(biz.assignedTrafficSource || "");
+                          }}
+                          title={biz.assignedTrafficSource ? `Assigned: ${biz.assignedTrafficSource}` : "Assign Traffic Source"}
+                          style={{
+                            padding: "6px 10px",
+                            backgroundColor: biz.assignedTrafficSource ? "#EFF6FF" : "#F8FAFC",
+                            color: biz.assignedTrafficSource ? "#1D4ED8" : "#475569",
+                            border: `1px solid ${biz.assignedTrafficSource ? "#BFDBFE" : "#CBD5E1"}`,
+                            borderRadius: "6px",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                            fontWeight: "600",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "4px",
+                          }}
+                        >
+                          <BarChart3 size={13} />
+                          {biz.assignedTrafficSource ? biz.assignedTrafficSource : "Assign Source"}
+                        </button>
                         <button
                           onClick={() => handleToggleStatus(biz._id, isActive)}
                           style={{
@@ -586,6 +621,162 @@ const BusinessManagement = () => {
           </button>
         </div>
       </div>
+
+      {assignModalBiz && (
+        <div
+          onClick={() => !savingAssign && setAssignModalBiz(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: "16px",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#FFFFFF",
+              borderRadius: "14px",
+              width: "100%",
+              maxWidth: "420px",
+              padding: "22px",
+              boxShadow: "0 20px 40px rgba(15, 23, 42, 0.2)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: "#0F172A" }}>
+                Assign Traffic Source
+              </h3>
+              <button
+                type="button"
+                onClick={() => !savingAssign && setAssignModalBiz(null)}
+                style={{ border: "none", background: "none", cursor: "pointer", color: "#64748B" }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#475569" }}>
+              Business: <strong>{assignModalBiz.userDetails?.businessName || assignModalBiz.phoneNumber}</strong>
+            </p>
+            <div className="form-groups" style={{ marginBottom: "14px" }}>
+              <label style={{ fontSize: "13px", fontWeight: "600", color: "#334155", display: "block", marginBottom: "6px" }}>
+                Traffic Source
+              </label>
+              <input
+                type="text"
+                list="traffic-sources-datalist"
+                value={assignSourceInput}
+                onChange={(e) => setAssignSourceInput(e.target.value)}
+                placeholder="e.g. facebook, google, direct..."
+                disabled={savingAssign}
+                style={{
+                  width: "100%",
+                  padding: "10px 12px",
+                  borderRadius: "8px",
+                  border: "1px solid #CBD5E1",
+                  fontSize: "14px",
+                  boxSizing: "border-box",
+                }}
+              />
+              <datalist id="traffic-sources-datalist">
+                {availableSources.map((src) => (
+                  <option key={src} value={src} />
+                ))}
+              </datalist>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              {assignModalBiz.assignedTrafficSource && (
+                <button
+                  type="button"
+                  disabled={savingAssign}
+                  onClick={async () => {
+                    try {
+                      setSavingAssign(true);
+                      const res = await assignUserTrafficSource(assignModalBiz._id, "");
+                      setBusinesses((prev) =>
+                        prev.map((b) => (b._id === assignModalBiz._id ? { ...b, assignedTrafficSource: null } : b))
+                      );
+                      toast.success(res.message || "Assigned traffic source removed");
+                      setAssignModalBiz(null);
+                    } catch (err) {
+                      toast.error(err.message || "Failed to remove traffic source");
+                    } finally {
+                      setSavingAssign(false);
+                    }
+                  }}
+                  style={{
+                    padding: "8px 14px",
+                    borderRadius: "8px",
+                    border: "1px solid #FECACA",
+                    background: "#FEF2F2",
+                    color: "#DC2626",
+                    fontSize: "13px",
+                    fontWeight: "600",
+                    cursor: "pointer",
+                    marginRight: "auto",
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={savingAssign}
+                onClick={() => setAssignModalBiz(null)}
+                style={{
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  border: "1px solid #CBD5E1",
+                  background: "#FFFFFF",
+                  color: "#334155",
+                  fontSize: "13px",
+                  fontWeight: "600",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingAssign || !assignSourceInput.trim()}
+                onClick={async () => {
+                  try {
+                    setSavingAssign(true);
+                    const res = await assignUserTrafficSource(assignModalBiz._id, assignSourceInput.trim());
+                    const assignedVal = res.data?.assignedTrafficSource || assignSourceInput.trim();
+                    setBusinesses((prev) =>
+                      prev.map((b) => (b._id === assignModalBiz._id ? { ...b, assignedTrafficSource: assignedVal } : b))
+                    );
+                    toast.success(res.message || "Traffic source assigned");
+                    setAssignModalBiz(null);
+                  } catch (err) {
+                    toast.error(err.message || "Failed to assign traffic source");
+                  } finally {
+                    setSavingAssign(false);
+                  }
+                }}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "none",
+                  background: "#EA650A",
+                  color: "#FFFFFF",
+                  fontSize: "13px",
+                  fontWeight: "600",
+                  cursor: savingAssign || !assignSourceInput.trim() ? "not-allowed" : "pointer",
+                  opacity: savingAssign || !assignSourceInput.trim() ? 0.65 : 1,
+                }}
+              >
+                {savingAssign ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
