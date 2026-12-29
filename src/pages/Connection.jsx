@@ -1156,7 +1156,7 @@ const Connection = () => {
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                               <button
                                 onClick={() =>
-                                  navigate("/share", {
+                                  navigate("/ask-share", {
                                     state: {
                                       openShareForm: true,
                                       connectionGroupId: group._id,

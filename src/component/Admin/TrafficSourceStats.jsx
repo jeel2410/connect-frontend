@@ -243,11 +243,23 @@ const TrafficSourceStats = () => {
                           textTransform: "capitalize",
                           display: "flex",
                           alignItems: "center",
+                          flexWrap: "wrap",
                           gap: "6px"
                         }}
                       >
                         <TrendingUp size={14} />
                         <span>{item.trafficSource}</span>
+                        {Array.isArray(item.assignedTo) && item.assignedTo.length > 0 && (
+                          <span style={{ fontSize: "12px", fontWeight: 500, color: "#64748B", textTransform: "none" }}>
+                            (Assigned to{" "}
+                            {item.assignedTo
+                              .map((a) =>
+                                a.companyName ? `${a.companyName} - ${a.phoneNumber}` : a.phoneNumber
+                              )
+                              .join(", ")}
+                            )
+                          </span>
+                        )}
                       </button>
                     </td>
                     <td style={{ textAlign: "right" }}>
@@ -306,6 +318,7 @@ const TrafficSourceStats = () => {
           source={selectedSource}
           initialDays={days === "all" ? "90" : days}
           isFullAdmin={isFullAdmin}
+          onAssigned={() => fetchStats(true, days)}
           onClose={() => setSelectedSource(null)}
         />
       )}
@@ -313,7 +326,7 @@ const TrafficSourceStats = () => {
   );
 };
 
-const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin = true, onClose = null }) => {
+const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin = true, onAssigned = null, onClose = null }) => {
   const [trendDays, setTrendDays] = useState(
     ["7", "30", "60", "90"].includes(String(initialDays)) ? String(initialDays) : "7"
   );
@@ -362,6 +375,7 @@ const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin =
       if (res.success) {
         toast.success(res.message || `Assigned "${source}" to +91 ${digits.slice(-10)}`);
         setAssignPhone("");
+        if (onAssigned) onAssigned();
       } else {
         toast.error(res.message || "Failed to assign traffic source");
       }
@@ -502,7 +516,7 @@ const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin =
                   onSubmit={handleAssignSubmit}
                   className="trend-summary-card"
                   style={{
-                    padding: "12px 14px",
+                    padding: "12px 16px",
                     background: "#F8FAFC",
                     borderRadius: "10px",
                     border: "1px solid #E2E8F0",
@@ -510,20 +524,21 @@ const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin =
                     flexDirection: "column",
                     justifyContent: "center",
                     gap: "8px",
-                    gridColumn: "span 1",
+                    gridColumn: "span 2",
+                    minWidth: "280px",
                   }}
                 >
                   <span style={{ fontSize: "12px", color: "#334155", fontWeight: 600 }}>
                     Assign Traffic Source to User
                   </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <span
                       style={{
-                        padding: "6px 8px",
+                        padding: "7px 9px",
                         background: "#E2E8F0",
                         color: "#334155",
                         borderRadius: "6px",
-                        fontSize: "12px",
+                        fontSize: "12.5px",
                         fontWeight: "600",
                         flexShrink: 0,
                       }}
@@ -534,16 +549,16 @@ const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin =
                       type="tel"
                       inputMode="numeric"
                       maxLength={10}
-                      placeholder="Mobile number"
+                      placeholder="Enter 10-digit mobile number"
                       value={assignPhone}
                       onChange={(e) => setAssignPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                       style={{
                         flex: 1,
-                        minWidth: 0,
-                        padding: "6px 8px",
+                        minWidth: "150px",
+                        padding: "7px 10px",
                         borderRadius: "6px",
                         border: "1px solid #CBD5E1",
-                        fontSize: "12.5px",
+                        fontSize: "13px",
                         outline: "none",
                         background: "#FFFFFF",
                         color: "#0F172A",
@@ -553,12 +568,12 @@ const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin =
                       type="submit"
                       disabled={assigning}
                       style={{
-                        padding: "6px 12px",
+                        padding: "7px 14px",
                         borderRadius: "6px",
                         border: "none",
                         background: assigning ? "#94A3B8" : "#0B63E5",
                         color: "#FFFFFF",
-                        fontSize: "12.5px",
+                        fontSize: "13px",
                         fontWeight: "600",
                         cursor: assigning ? "not-allowed" : "pointer",
                         flexShrink: 0,
@@ -641,13 +656,14 @@ const TrafficSourcePerformanceView = ({ source, initialDays = "7", isFullAdmin =
   );
 };
 
-const TrafficSourceTrendModal = ({ source, initialDays = "7", isFullAdmin = true, onClose }) => {
+const TrafficSourceTrendModal = ({ source, initialDays = "7", isFullAdmin = true, onAssigned = null, onClose }) => {
   return (
     <div className="trend-modal-overlay" onClick={onClose}>
       <TrafficSourcePerformanceView
         source={source}
         initialDays={initialDays}
         isFullAdmin={isFullAdmin}
+        onAssigned={onAssigned}
         onClose={onClose}
       />
     </div>

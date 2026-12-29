@@ -431,7 +431,11 @@ const Profileverification = () => {
             }
 
             // Immediately set step so the page does not get stuck on Step 1 while lookups resolve
-            const currentTotalSteps = profile.isBusinessProfile ? 3 : 8;
+            const isBusinessFlow =
+              Boolean(profile.isBusinessProfile) ||
+              location.state?.registrationType === "business" ||
+              localStorage.getItem("registrationType") === "business";
+            const currentTotalSteps = isBusinessFlow ? 3 : 8;
             let nextStep;
             if (location.state?.targetStep) {
               nextStep = Math.min(Math.max(1, Number(location.state.targetStep)), currentTotalSteps);
@@ -457,7 +461,7 @@ const Profileverification = () => {
               : (profile.isEmailVerified || !!passedEmail);
 
             // Populate initial values synchronously
-            if (profile.isBusinessProfile) {
+            if (isBusinessFlow) {
               formik.setValues({
                 isBusinessProfile: true,
                 mobileNumber: profile.phoneNumber || phoneNumber || "",
@@ -467,7 +471,7 @@ const Profileverification = () => {
                 businessCategory: profile.businessCategoryId || (profile.businessCategory && /^[0-9a-fA-F]{24}$/.test(profile.businessCategory) ? profile.businessCategory : "") || "",
                 contactPerson: profile.contactPerson || passedName || "",
                 website: profile.website || "",
-                whatsappNumber: profile.whatsappNumber || "",
+                whatsappNumber: profile.whatsappNumber || (profile.phoneNumber || phoneNumber || "").replace(/\D/g, "").slice(-10),
                 facebook: profile.facebook || "",
                 instagram: profile.instagram || "",
                 linkedIn: profile.linkedIn || "",
@@ -1100,7 +1104,12 @@ const Profileverification = () => {
               }
             }
 
-            const updates = profile.isBusinessProfile ? {
+            const isBusinessFlow =
+              Boolean(profile.isBusinessProfile) ||
+              location.state?.registrationType === "business" ||
+              localStorage.getItem("registrationType") === "business";
+
+            const updates = isBusinessFlow ? {
               isBusinessProfile: true,
               businessName: profile.businessName || currentValues.businessName || "",
               city: cityId,
