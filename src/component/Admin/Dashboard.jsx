@@ -915,7 +915,7 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                     <button
                       type="button"
                       disabled={downloading}
-                      onClick={() => handleRequestDownload('full', `Step 4: Incomplete Full Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                      onClick={() => handleRequestDownload('full', `Step 4: Completed Profile Done (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -932,7 +932,7 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                       }}
                     >
                       <Download size={14} />
-                      Step 4: Complete Profile Done (Incomplete){fullCountStr}
+                      Step 4: Completed Profile Done{fullCountStr}
                     </button>
                   </div>
 
@@ -1087,11 +1087,11 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                         </th>
                         <th style={{ textAlign: "right" }}>
                           <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-                            <span>Step 4: Complete Profile Done</span>
+                            <span>Step 4: Completed Profile Done</span>
                             <button
                               type="button"
-                              onClick={() => handleRequestDownload('full', `Step 4: Incomplete Full Profile (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
-                              title="Download mobile numbers of all users who haven't completed full profile"
+                              onClick={() => handleRequestDownload('full', `Step 4: Completed Profile Done (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                              title="Download mobile numbers of all users who completed full profile"
                               style={{
                                 display: "inline-flex",
                                 alignItems: "center",
@@ -1106,7 +1106,7 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                                 cursor: "pointer"
                               }}
                             >
-                              <Download size={10} /> Download Incomplete{fullCountStr}
+                              <Download size={10} /> Download CSV{fullCountStr}
                             </button>
                           </div>
                         </th>
