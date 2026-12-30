@@ -238,8 +238,8 @@ const NotificationModal = ({ isOpen, onClose, onNotificationRead }) => {
     } else if (notification.type === 'post') {
       // Close the modal
       onClose();
-      // Navigate to ask-share page
-      navigate('/ask-share');
+      // Navigate to share page
+      navigate('/share');
     }
   };
 

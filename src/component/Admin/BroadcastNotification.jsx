@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Send, Mail, AlertCircle, CheckCircle, Bell, MessageSquare, Users, Download, X, Calendar } from "lucide-react";
+import { Send, Mail, AlertCircle, CheckCircle, Bell, MessageSquare, Users, X, Calendar } from "lucide-react";
 import { 
   broadcastNotification,
   broadcastOfferEmail, 
@@ -421,16 +421,38 @@ function PushSection() {
 
 // ─── Offer Email Section ─────────────────────────────────────────────────────
 
+const DEFAULT_OFFER_EMAIL_TITLE = "Exclusive Offer for Connect India Members 🎉";
+const DEFAULT_OFFER_EMAIL_BODY = `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">Exclusive Offer Just for You! 🎉</h2>
+<p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
+  We have an exciting new offer available exclusively for Connect India members. Take advantage of this limited-time benefit today!
+</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;margin-bottom:24px;">
+  <tr>
+    <td style="padding:20px 24px;">
+      <p style="margin:0 0 12px;color:#081332;font-weight:600;font-size:14px;">Offer Highlights:</p>
+      <ul style="margin:0;padding-left:18px;color:#475569;font-size:14px;line-height:2;">
+        <li>Special member-only benefits &amp; savings</li>
+        <li>Quick and easy eligibility check</li>
+        <li>Valid for a limited time only</li>
+      </ul>
+    </td>
+  </tr>
+</table>`;
+
 function OfferEmailSection({ savedSettings }) {
-  const [formData, setFormData] = useState({ days: "all", title: "", description: "" });
+  const [formData, setFormData] = useState({
+    days: "all",
+    title: DEFAULT_OFFER_EMAIL_TITLE,
+    description: DEFAULT_OFFER_EMAIL_BODY,
+  });
   const [useTemplate, setUseTemplate] = useState(true);
 
   useEffect(() => {
     if (savedSettings) {
       setFormData((prev) => ({
         days: savedSettings.days || prev.days || "all",
-        title: savedSettings.title !== undefined ? savedSettings.title : prev.title,
-        description: savedSettings.description !== undefined ? savedSettings.description : prev.description,
+        title: savedSettings.title ? savedSettings.title : prev.title,
+        description: savedSettings.description ? savedSettings.description : prev.description,
       }));
       if (savedSettings.useTemplate !== undefined) {
         setUseTemplate(Boolean(savedSettings.useTemplate));
@@ -534,47 +556,6 @@ function OfferEmailSection({ savedSettings }) {
     }
   };
 
-  const [downloadingCsv, setDownloadingCsv] = useState(false);
-  const [showCsvPasscodeModal, setShowCsvPasscodeModal] = useState(false);
-
-  const handleOpenCsvDownload = () => {
-    if (userCount === 0) return setError("No users match the selected criteria");
-    setShowCsvPasscodeModal(true);
-  };
-
-  const executeDownloadCsv = async () => {
-    try {
-      setDownloadingCsv(true);
-      setError(null);
-      const token = getCookie("authToken");
-      const headers = {
-        "Authorization": `Bearer ${token}`
-      };
-
-      const response = await fetch(`${API_BASE_URL}/api/admin/notifications/completed-profiles/csv?days=${formData.days}`, {
-        headers
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to download CSV");
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `completed_profiles_${formData.days}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err.message || "Failed to download CSV");
-    } finally {
-      setDownloadingCsv(false);
-    }
-  };
-
   return (
     <div style={{ background: "#fff", border: "1px solid #E4E6EB", borderRadius: 14, padding: "28px 32px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
@@ -634,15 +615,39 @@ function OfferEmailSection({ savedSettings }) {
           />
         </div>
         <div className="form-groups">
-          <label>Offer Description <span style={{ color: "#EC7523" }}>*</span></label>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+            <label style={{ margin: 0 }}>Offer Description (HTML or Plain Text) <span style={{ color: "#EC7523" }}>*</span></label>
+            <button
+              type="button"
+              onClick={() => {
+                setFormData((prev) => ({
+                  ...prev,
+                  title: DEFAULT_OFFER_EMAIL_TITLE,
+                  description: DEFAULT_OFFER_EMAIL_BODY,
+                }));
+                setError(null);
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#3B82F6",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              Reset to Default Template
+            </button>
+          </div>
           <textarea
             className="form-input"
             value={formData.description}
             onChange={(e) => { setFormData({ ...formData, description: e.target.value }); setError(null); }}
             placeholder="Describe the offer details — benefits, eligibility, how to apply..."
-            rows={5}
+            rows={7}
             disabled={submitting}
-            style={{ resize: "vertical" }}
+            style={{ resize: "vertical", fontFamily: "monospace", fontSize: 12 }}
           />
         </div>
 
@@ -703,33 +708,6 @@ function OfferEmailSection({ savedSettings }) {
             <Send size={15} />
             Test Mail
           </button>
-
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={handleOpenCsvDownload}
-            disabled={submitting || downloadingCsv || userCount === 0}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "10px 18px",
-              borderRadius: 8,
-              border: "1px solid #E2E8F0",
-              background: "#fff",
-              color: "#334155",
-              fontWeight: 600,
-              fontSize: 14,
-              cursor: (submitting || downloadingCsv || userCount === 0) ? "not-allowed" : "pointer",
-              opacity: (userCount === 0 || downloadingCsv) ? 0.6 : 1,
-              transition: "all 0.2s"
-            }}
-            onMouseEnter={e => { if (userCount > 0 && !downloadingCsv) { e.currentTarget.style.background = "#F8FAFC"; e.currentTarget.style.borderColor = "#CBD5E1"; } }}
-            onMouseLeave={e => { e.currentTarget.style.background = "#fff"; e.currentTarget.style.borderColor = "#E2E8F0"; }}
-          >
-            <Download size={15} />
-            {downloadingCsv ? "Downloading..." : "Download CSV"}
-          </button>
         </div>
       </form>
 
@@ -754,14 +732,6 @@ function OfferEmailSection({ savedSettings }) {
         onConfirm={executeSend}
         actionTitle="Broadcast Offer Email"
         requiredPasscode="5533"
-      />
-
-      <PasscodeModal
-        isOpen={showCsvPasscodeModal}
-        onClose={() => setShowCsvPasscodeModal(false)}
-        onConfirm={executeDownloadCsv}
-        actionTitle="Download Completed Profiles CSV"
-        requiredPasscode="8282"
       />
     </div>
   );
@@ -2205,7 +2175,28 @@ function CompletedProfileEmailSection({ savedSettings }) {
           onChangeTime={setScheduleSendTime}
         />
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 24, flexWrap: "wrap" }}>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={submitting || loadingCount || userCount === 0}
+            style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 24px", borderRadius: 10, fontSize: 14, fontWeight: 500, opacity: (submitting || loadingCount || userCount === 0) ? 0.6 : 1 }}
+          >
+            <Send size={16} />
+            {submitting ? "Sending..." : `Send to ${userCount} Completed Profile${userCount !== 1 ? "s" : ""}`}
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleOpenTestModal}
+            disabled={submitting}
+            style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", borderRadius: 10, fontSize: 14, fontWeight: 500, background: "#f8fafc", border: "1px solid #cbd5e1", color: "#334155", cursor: "pointer" }}
+          >
+            <Mail size={16} />
+            Send Test Mail
+          </button>
+
           <button
             type="button"
             onClick={handleSaveSchedule}
@@ -2230,27 +2221,6 @@ function CompletedProfileEmailSection({ savedSettings }) {
           >
             <Calendar size={16} />
             {savingSchedule ? "Saving..." : "Schedule"}
-          </button>
-
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={handleOpenTestModal}
-            disabled={submitting}
-            style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 20px", borderRadius: 10, fontSize: 14, fontWeight: 500, background: "#f8fafc", border: "1px solid #cbd5e1", color: "#334155", cursor: "pointer" }}
-          >
-            <Mail size={16} />
-            Send Test Mail
-          </button>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={submitting || loadingCount || userCount === 0}
-            style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 24px", borderRadius: 10, fontSize: 14, fontWeight: 500, opacity: (submitting || loadingCount || userCount === 0) ? 0.6 : 1 }}
-          >
-            <Send size={16} />
-            {submitting ? "Sending..." : `Send to ${userCount} Completed Profile${userCount !== 1 ? "s" : ""}`}
           </button>
         </div>
       </form>

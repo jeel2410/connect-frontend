@@ -29,7 +29,7 @@ const MemberDirectory = () => {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    document.title = `Member Directory (${currentLetter}) | Connect.in`;
+    document.title = `Profile Directory (${currentLetter}) | Connect.in`;
   }, [currentLetter]);
 
   useEffect(() => {
@@ -110,11 +110,11 @@ const MemberDirectory = () => {
           <div className="features-breadcrumb">
             <Link to="/">Home</Link>
             <span className="sep">›</span>
-            <span>Member Directory</span>
+            <span>Profile Directory</span>
           </div>
 
           <div className="directory-header">
-            <h1 className="directory-title">Member Directory</h1>
+            <h1 className="directory-title">Profile Directory</h1>
             <p className="directory-subtitle">
               Browse verified professionals and businesses across India on Connect.in from A to Z.
             </p>

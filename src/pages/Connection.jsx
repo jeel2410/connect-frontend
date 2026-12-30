@@ -48,6 +48,7 @@ const Connection = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [fastConnect, setFastConnect] = useState(false);
   const [loadingFastConnect, setLoadingFastConnect] = useState(false);
+  const [openMatchInfoId, setOpenMatchInfoId] = useState(null);
 
   // Connection Groups states
   const [connectionGroups, setConnectionGroups] = useState([]);
@@ -806,14 +807,17 @@ const Connection = () => {
                     <div className="connections-page-grid">
                       {displayedActiveConnections.map((connection) => {
                         const subtitle = getProfileSubtitle(connection);
+                        const connId = connection._id || connection.id || connection.userId;
+                        const commonReasons = Array.isArray(connection.aiMatchReasons) && connection.aiMatchReasons.length > 0
+                          ? connection.aiMatchReasons
+                          : (Array.isArray(connection.userDetailId?.aiMatchReasons) ? connection.userDetailId.aiMatchReasons : []);
                         return (
-                          <div key={connection._id || connection.id} className="connections-page-item active-item">
+                          <div key={connId} className="connections-page-item active-item" style={{ position: "relative" }}>
                             <div
                               className="connections-page-container"
                               onClick={() => {
-                                const userId = connection._id || connection.id || connection.userId;
-                                if (userId) {
-                                  navigate("/userprofile", { state: { userId } });
+                                if (connId) {
+                                  navigate("/userprofile", { state: { userId: connId } });
                                 }
                               }}
                               style={{ cursor: "pointer" }}
@@ -842,16 +846,82 @@ const Connection = () => {
                                 )}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              className="connections-page-message-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleMessage(connection);
-                              }}
-                            >
-                              <MessageCircle size={15} strokeWidth={2} /> Message
-                            </button>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px", position: "relative", flexShrink: 0 }}>
+                              {commonReasons.length > 0 && (
+                                <div onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setOpenMatchInfoId(openMatchInfoId === connId ? null : connId)}
+                                    title="Common features"
+                                    style={{
+                                      width: "28px",
+                                      height: "28px",
+                                      borderRadius: "50%",
+                                      border: "1.5px solid #EA650A",
+                                      background: "#FFF7ED",
+                                      color: "#EA650A",
+                                      fontWeight: "700",
+                                      fontSize: "13px",
+                                      cursor: "pointer",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      padding: 0,
+                                    }}
+                                  >
+                                    i
+                                  </button>
+                                  {openMatchInfoId === connId && (
+                                    <div
+                                      style={{
+                                        position: "absolute",
+                                        top: "34px",
+                                        right: 0,
+                                        width: "220px",
+                                        background: "#FFFBF2",
+                                        border: "1px solid #FDE68A",
+                                        borderRadius: "12px",
+                                        boxShadow: "0 10px 25px rgba(15, 23, 42, 0.14)",
+                                        padding: "12px",
+                                        textAlign: "left",
+                                        zIndex: 30,
+                                      }}
+                                    >
+                                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
+                                        <span style={{ fontSize: "12.5px", fontWeight: "700", color: "#0F172A" }}>
+                                          ✨ Common Features
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => setOpenMatchInfoId(null)}
+                                          style={{ border: "none", background: "transparent", cursor: "pointer", color: "#64748B", fontSize: "14px", padding: 0, lineHeight: 1 }}
+                                        >
+                                          ×
+                                        </button>
+                                      </div>
+                                      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        {commonReasons.map((reason, idx) => (
+                                          <li key={idx} style={{ display: "flex", alignItems: "flex-start", gap: "6px", fontSize: "11.5px", color: "#334155", lineHeight: 1.35 }}>
+                                            <span style={{ color: "#16A34A", fontWeight: "700", flexShrink: 0 }}>✓</span>
+                                            <span>{reason}</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              <button
+                                type="button"
+                                className="connections-page-message-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleMessage(connection);
+                                }}
+                              >
+                                <MessageCircle size={15} strokeWidth={2} /> Message
+                              </button>
+                            </div>
                           </div>
                         );
                       })}
@@ -1156,7 +1226,7 @@ const Connection = () => {
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                               <button
                                 onClick={() =>
-                                  navigate("/ask-share", {
+                                  navigate("/share", {
                                     state: {
                                       openShareForm: true,
                                       connectionGroupId: group._id,

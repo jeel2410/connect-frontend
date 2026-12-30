@@ -787,11 +787,11 @@ export default function Home() {
 
       <div className="profile-container">
         <div className="sec-header">
-          <div className="sec-header-left" style={{ display: "flex", alignItems: "center", gap: "24px" }}>
-            <h1 className="title" style={{ margin: 0 }}>
-              <span className="title-highlight">People Near You</span>
+          <div className="sec-header-left" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "12px" }}>
+            <h1 className="title" style={{ margin: 0, lineHeight: 1.15, whiteSpace: "nowrap", display: "flex", alignItems: "center" }}>
+              <span className="title-highlight">Near You</span>
             </h1>
-            <div className="feed-tabs" style={{ display: "flex", gap: "8px", background: "#f3f4f6", padding: "4px", borderRadius: "8px" }}>
+            <div className="feed-tabs" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#f3f4f6", padding: "4px", borderRadius: "8px", flexShrink: 0 }}>
               <button
                 onClick={() => {
                   setActiveTab("People");
@@ -806,6 +806,7 @@ export default function Home() {
                   cursor: "pointer",
                   fontWeight: "600",
                   fontSize: "14px",
+                  whiteSpace: "nowrap",
                   backgroundColor: activeTab === "People" ? "#EA650A" : "transparent",
                   color: activeTab === "People" ? "#fff" : "#4b5563",
                   transition: "all 0.2s"
@@ -827,6 +828,7 @@ export default function Home() {
                   cursor: "pointer",
                   fontWeight: "600",
                   fontSize: "14px",
+                  whiteSpace: "nowrap",
                   backgroundColor: activeTab === "Businesses" ? "#EA650A" : "transparent",
                   color: activeTab === "Businesses" ? "#fff" : "#4b5563",
                   transition: "all 0.2s"
@@ -848,6 +850,7 @@ export default function Home() {
                   cursor: "pointer",
                   fontWeight: "600",
                   fontSize: "14px",
+                  whiteSpace: "nowrap",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
@@ -878,7 +881,7 @@ export default function Home() {
                 />
                 <input
                   type="text"
-                  placeholder={activeTab === "Businesses" ? "Search by business name..." : "Search by name or username..."}
+                  placeholder={activeTab === "Businesses" ? "Search by business name" : "Search by name"}
                   value={searchQuery}
                   onChange={(e) => {
                     const value = e.target.value;

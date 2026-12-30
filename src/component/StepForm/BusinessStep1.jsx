@@ -138,15 +138,6 @@ const BusinessStep1 = ({ data, updateData, errors, touched }) => {
     <div className="step-content active">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
         <h2 className="step-title" style={{ margin: 0 }}>Tell us about your business</h2>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", fontWeight: "600", color: "#EA650A" }}>
-          <input
-            type="checkbox"
-            checked={data.isBusinessProfile || false}
-            onChange={(e) => updateData("isBusinessProfile", e.target.checked)}
-            style={{ width: "16px", height: "16px", accentColor: "#EA650A" }}
-          />
-          Switch to a Business Profile
-        </label>
       </div>
       <p className="step-description">Share the basics about your business to help customers and professionals discover you.</p>
 

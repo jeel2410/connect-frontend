@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Eye, Sparkles, Info, ThumbsUp, ThumbsDown, MessageSquare, Share2, ChevronDown, ChevronUp, Send, Edit3 } from 'lucide-react';
 import API_BASE_URL from '../../utils/config';
@@ -21,10 +21,20 @@ const QuestionDetailView = ({
   resolveImageUrl,
   getAvatar,
   formatTimeAgo,
-  onCommentAdded
+  onCommentAdded,
+  scrollToComments = false
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const commentsSectionRef = useRef(null);
+
+  useEffect(() => {
+    if (!scrollToComments || !selectedQuestionDetail?._id) return;
+    const timer = setTimeout(() => {
+      commentsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [scrollToComments, selectedQuestionDetail?._id]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newCommentText, setNewCommentText] = useState('');
   const [isPostingComment, setIsPostingComment] = useState(false);
@@ -44,7 +54,7 @@ const QuestionDetailView = ({
 
   const handleShareQuestion = async () => {
     if (!selectedQuestionDetail?._id) return;
-    const shareUrl = `${window.location.origin}/ask-share/${selectedQuestionDetail._id}`;
+    const shareUrl = `${window.location.origin}/share/${selectedQuestionDetail._id}`;
     const questionText = selectedQuestionDetail.question || selectedQuestionDetail.title || 'Check out this question on Connect.in';
 
     if (navigator.share) {
@@ -571,7 +581,7 @@ const QuestionDetailView = ({
       )}
 
       {/* Dynamic Community Answers Section */}
-      <div style={{ marginTop: '32px' }}>
+      <div ref={commentsSectionRef} id="community-answers-section" style={{ marginTop: '32px', scrollMarginTop: '90px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
           <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#09122E', margin: 0 }}>
             Community Answers ({answersCount})

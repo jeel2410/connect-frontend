@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Search, Send, Bot, Users, Store, Link2, Info, ArrowRight, X } from "lucide-react";
+import { Search, Send, Sparkles, Users, Store, Link2, Info, ArrowRight, X } from "lucide-react";
 import Usercard from "./Usercard";
 
 const SUGGESTED_PROMPTS = [
@@ -190,7 +190,7 @@ export default function AskAiSection({
                 flexShrink: 0,
               }}
             >
-              <Bot size={24} />
+              <Sparkles size={24} />
             </div>
             <div>
               <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "700", color: "#EA650A" }}>

@@ -619,7 +619,7 @@ export default function UserProfileModal({ userId }) {
               textDecoration: "underline"
             }}
           >
-            Explore Member Directory
+            Explore Profile Directory
           </button>
         </div>
       </div>
@@ -892,10 +892,6 @@ export default function UserProfileModal({ userId }) {
                 <div className="user-profile-detail-item">
                   <label>Gender</label>
                   <p>{profileData.gender || "Not provided"}</p>
-                </div>
-                <div className="user-profile-detail-item">
-                  <label>Date of Birth</label>
-                  <p>{formatDate(profileData.dateOfBirth)}</p>
                 </div>
                 <div className="user-profile-detail-item">
                   <label>Religion</label>

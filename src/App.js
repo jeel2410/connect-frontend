@@ -207,7 +207,7 @@ function App() {
           />
           <Route
             path="/ask-share"
-            element={<Share />}
+            element={<Navigate to="/share" replace />}
           />
           <Route
             path="/ask-share/:id"
@@ -215,7 +215,7 @@ function App() {
           />
           <Route
             path="/ask"
-            element={<Navigate to="/ask-share" replace />}
+            element={<Navigate to="/share" replace />}
           />
           <Route
             path="/ask/:id"
@@ -223,7 +223,7 @@ function App() {
           />
           <Route
             path="/share"
-            element={<Navigate to="/ask-share" replace />}
+            element={<Share />}
           />
           <Route
             path="/share/:id"
@@ -280,6 +280,10 @@ function App() {
           <Route
             path="/cookie-policy"
             element={<CookiePolicy />}
+          />
+          <Route
+            path="*"
+            element={<Navigate to="/" replace />}
           />
         </Routes>
         <ToastContainer

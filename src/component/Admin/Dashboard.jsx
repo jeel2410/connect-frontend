@@ -518,11 +518,18 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
   }, [isOpen, statId, downloadScope, stageCounts]);
 
   const currentCounts = stageCounts[downloadScope] || stageCounts.all || null;
-  const otpCountStr = currentCounts && currentCounts.otp !== undefined ? ` (${currentCounts.otp.toLocaleString()})` : "";
-  const emailCountStr = currentCounts && currentCounts.email !== undefined ? ` (${currentCounts.email.toLocaleString()})` : "";
-  const emailVerifiedCountStr = currentCounts && currentCounts.emailVerified !== undefined ? ` (${currentCounts.emailVerified.toLocaleString()})` : "";
-  const basicCountStr = currentCounts && currentCounts.basic !== undefined ? ` (${currentCounts.basic.toLocaleString()})` : "";
-  const fullCountStr = currentCounts && currentCounts.full !== undefined ? ` (${currentCounts.full.toLocaleString()})` : "";
+  const otpBase = currentCounts?.otp || 0;
+  const formatCountWithPct = (val, isBase = false) => {
+    if (val === undefined || val === null) return "";
+    const pctStr = isBase
+      ? (otpBase > 0 ? "100%" : "0%")
+      : (otpBase > 0 ? `${((val / otpBase) * 100).toFixed(1)}%` : "0.0%");
+    return ` (${val.toLocaleString()} · ${pctStr})`;
+  };
+  const otpCountStr = currentCounts ? formatCountWithPct(currentCounts.otp, true) : "";
+  const emailCountStr = currentCounts ? formatCountWithPct(currentCounts.email) : "";
+  const basicCountStr = currentCounts ? formatCountWithPct(currentCounts.basic) : "";
+  const fullCountStr = currentCounts ? formatCountWithPct(currentCounts.full) : "";
 
   if (!isOpen) return null;
 
@@ -942,18 +949,18 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                     gap: 10
                   }}>
                     <div style={{ fontSize: 12, color: "#1E3A8A" }}>
-                      <strong>Just Done Email Verification (Pending Step 3: Basic Profile):</strong>{" "}
+                      <strong>OTP Done (Not Email Verified):</strong>{" "}
                       <span style={{ fontWeight: 700, color: "#1D4ED8" }}>
-                        {currentCounts && currentCounts.emailVerified !== undefined ? currentCounts.emailVerified.toLocaleString() : "—"}
+                        {currentCounts && currentCounts.email !== undefined ? currentCounts.email.toLocaleString() : "—"}
                       </span>
                       <span style={{ color: "#64748B", marginLeft: 8 }}>
-                        (Same count as Broadcast &gt;&gt; Incomplete Profile &gt;&gt; Just Done Email Verification)
+                        (Downloads mobile numbers with name in Column B for users who have not verified email)
                       </span>
                     </div>
                     <button
                       type="button"
                       disabled={downloading}
-                      onClick={() => handleRequestDownload('email_verified', `Just Done Email Verification (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
+                      onClick={() => handleRequestDownload('email', `OTP Done - Email Not Verified (${downloadScope === 'all' ? 'All Time' : 'Last 7 Days'})`)}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -968,7 +975,7 @@ const TrendModal = ({ isOpen, onClose, statId, statTitle, statColor, statIcon: I
                         cursor: downloading ? "not-allowed" : "pointer"
                       }}
                     >
-                      <Download size={12} /> Download CSV{emailVerifiedCountStr}
+                      <Download size={12} /> Download CSV{emailCountStr}
                     </button>
                   </div>
                 </div>

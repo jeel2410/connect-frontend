@@ -111,7 +111,7 @@ const Share = () => {
     setPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedPostId));
     if (selectedQuestionDetail && selectedQuestionDetail._id === deletedPostId) {
       setSelectedQuestionDetail(null);
-      navigate('/ask-share');
+      navigate('/share');
     }
   };
 
@@ -205,7 +205,7 @@ const Share = () => {
     setUserInterests(updated);
   };
 
-  const handleQuestionClick = (question) => {
+  const handleQuestionClick = (question, options = {}) => {
     if (!question) return;
     const targetId = question._id;
     if (!targetId) return;
@@ -216,8 +216,12 @@ const Share = () => {
     setPosts(prevPosts =>
       prevPosts.map(p => (p._id === targetId ? { ...p, views: currentViews } : p))
     );
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    navigate(`/ask-share/${targetId}`);
+    if (!options.scrollToComments) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    navigate(`/share/${targetId}`, {
+      state: options.scrollToComments ? { scrollToComments: true } : undefined,
+    });
 
     try {
       const token = getCookie('authToken');
@@ -263,7 +267,7 @@ const Share = () => {
             }
           } else {
             toast.error('Question not found');
-            navigate('/ask-share');
+            navigate('/share');
           }
         } catch (err) {
           console.error('Error fetching question by id:', err);
@@ -493,7 +497,7 @@ const Share = () => {
                     type="button"
                     onClick={() => {
                       setSelectedQuestionDetail(null);
-                      navigate('/ask-share');
+                      navigate('/share');
                     }}
                     style={{
                       display: 'inline-flex',
@@ -619,7 +623,6 @@ const Share = () => {
                             <option value="asked">Asked</option>
                             <option value="my">My Topics</option>
                             <option value="connections">From Connections</option>
-                            <option value="shared">Shared with me</option>
                           </select>
 
                           <select
@@ -651,8 +654,7 @@ const Share = () => {
                               { id: 'all', label: 'All' },
                               { id: 'asked', label: 'Asked' },
                               { id: 'my', label: 'My Topics' },
-                              { id: 'connections', label: 'From Connections' },
-                              { id: 'shared', label: 'Shared with me' }
+                              { id: 'connections', label: 'From Connections' }
                             ].map((tab) => (
                               <button
                                 key={tab.id}
@@ -771,6 +773,7 @@ const Share = () => {
                       resolveImageUrl={resolveImageUrl}
                       getAvatar={getAvatar}
                       formatTimeAgo={formatTimeAgo}
+                      scrollToComments={Boolean(location.state?.scrollToComments)}
                       onCommentAdded={(postId, updatedComments) => {
                         const newCount = updatedComments.length;
                         setPosts(prevPosts =>

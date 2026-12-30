@@ -11,7 +11,6 @@ import {
   Send,
   Calendar,
   MessageSquare,
-  Zap,
   CheckCheck,
   BarChart3,
   Gauge,
@@ -23,7 +22,6 @@ import {
   sendTestScheduledMailer,
   getScheduledMailerSettings,
   updateScheduledMailerSettings,
-  triggerProcessQueue,
   getScheduledMailerTargetCount
 } from "../../utils/adminApi";
 import { getCookie, getUserProfile } from "../../utils/auth";
@@ -608,28 +606,6 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
 
   const totalPages = pagination.totalPages;
 
-  const [runningCron, setRunningCron] = useState(false);
-  const [cronFeedback, setCronFeedback] = useState({ type: "", message: "" });
-
-  const handleProcessQueueNow = async () => {
-    try {
-      setRunningCron(true);
-      setCronFeedback({ type: "", message: "" });
-      const response = await triggerProcessQueue();
-      if (response.success) {
-        setCronFeedback({ type: "success", message: `Mail queue processing complete! (Sent: ${response.data?.sent || 0}, Skipped: ${response.data?.skipped || 0}, Failed: ${response.data?.failed || 0})` });
-        fetchStats();
-        fetchLogs();
-      } else {
-        setCronFeedback({ type: "error", message: response.message || "Failed to process queue" });
-      }
-    } catch (err) {
-      setCronFeedback({ type: "error", message: err.message || "Failed to process queue" });
-    } finally {
-      setRunningCron(false);
-    }
-  };
-
   return (
     <div className="admin-section">
       {/* Top Banner Mentioning Total Verified Emails & Manual Queue Controls */}
@@ -679,27 +655,6 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
           >
             <BarChart3 size={16} />
             Mailer Analytics
-          </button>
-          <button
-            onClick={handleProcessQueueNow}
-            disabled={runningCron}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "10px 18px",
-              backgroundColor: "#081332",
-              color: "white",
-              border: "none",
-              borderRadius: "10px",
-              fontWeight: "600",
-              fontSize: "14px",
-              cursor: runningCron ? "not-allowed" : "pointer",
-              opacity: runningCron ? 0.7 : 1
-            }}
-          >
-            <Zap size={16} fill="white" />
-            {runningCron ? "Processing..." : "Process Mail Queue Now"}
           </button>
         </div>
       </div>
@@ -821,21 +776,6 @@ const ScheduledMailers = ({ onOpenAnalytics }) => {
           </div>
         )}
       </form>
-
-      {cronFeedback.message && (
-        <div style={{
-          padding: "12px 20px",
-          borderRadius: "10px",
-          marginBottom: "20px",
-          fontSize: "14px",
-          fontWeight: "500",
-          backgroundColor: cronFeedback.type === "success" ? "#ECFDF5" : "#FEF2F2",
-          color: cronFeedback.type === "success" ? "#065F46" : "#991B1B",
-          border: `1px solid ${cronFeedback.type === "success" ? "#A7F3D0" : "#FCA5A5"}`
-        }}>
-          {cronFeedback.message}
-        </div>
-      )}
 
       {/* Metrics Cards */}
       <div className="mailer-stats-grid">

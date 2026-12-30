@@ -240,7 +240,14 @@ const QuestionFeedCard = ({
           <ThumbsUp size={16} color={isLiked ? '#0066FF' : '#777E90'} />
           <span style={{ fontWeight: isLiked ? '700' : '500' }}>{likesCount}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuestionClick(post, { scrollToComments: true });
+          }}
+          title="View comments"
+          style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+        >
           <MessageSquare size={16} color="#777E90" />
           <span>{answersCount}</span>
         </div>

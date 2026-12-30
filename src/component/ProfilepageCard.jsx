@@ -320,15 +320,6 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
               </div>
               <div className="dating-profile-contact-item">
                 <span className="dating-profile-contact-icon">
-                  <img src={calenderIcon} alt="Calendar"></img>
-                </span>
-                <div>
-                  <label>Date of Birth</label>
-                  <p>{formatDate(profileData.dateOfBirth)}</p>
-                </div>
-              </div>
-              <div className="dating-profile-contact-item">
-                <span className="dating-profile-contact-icon">
                   <img src={cityIcon} alt="City"></img>
                 </span>
                 <div>

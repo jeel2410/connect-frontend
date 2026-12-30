@@ -221,7 +221,7 @@ const Register = ({ isBusiness = false }) => {
                         onBlur={formik.handleBlur}
                         maxLength={10}
                         disabled={loading || formik.isSubmitting}
-                        placeholder="Enter 10-digit mobile number"
+                        placeholder="Mobile Number"
                         style={{ flex: 1 }}
                       />
                     </div>

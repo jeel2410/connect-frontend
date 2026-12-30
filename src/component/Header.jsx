@@ -383,8 +383,8 @@ const Header = () => {
                     <span className="chat-badge">{unreadChatCount > 99 ? "99+" : unreadChatCount}</span>
                   )}
                 </a>
-                <a href="/ask-share" className={`nav-link ${location.pathname.startsWith('/ask-share') || location.pathname.startsWith('/ask') || location.pathname.startsWith('/share') ? "active" : ""}`}>
-                  Ask / Share
+                <a href="/share" className={`nav-link ${location.pathname.startsWith('/ask-share') || location.pathname.startsWith('/ask') || location.pathname.startsWith('/share') ? "active" : ""}`}>
+                  Share
                 </a>
                 <a href="/offers" className={`nav-link ${location.pathname === "/offers" ? "active" : ""}`}>
                   Offers
@@ -392,8 +392,8 @@ const Header = () => {
               </>
             ) : (
               <>
-                <a href="/ask-share" className={`nav-link ${location.pathname.startsWith('/ask-share') || location.pathname.startsWith('/ask') || location.pathname.startsWith('/share') ? "active" : ""}`}>
-                  Ask / Share
+                <a href="/share" className={`nav-link ${location.pathname.startsWith('/ask-share') || location.pathname.startsWith('/ask') || location.pathname.startsWith('/share') ? "active" : ""}`}>
+                  Share
                 </a>
                 <a href="/offers" className={`nav-link ${location.pathname === "/offers" ? "active" : ""}`}>
                   Offers
@@ -515,8 +515,8 @@ const Header = () => {
                       <span className="chat-badge">{unreadChatCount > 99 ? "99+" : unreadChatCount}</span>
                     )}
                   </a>
-                  <a href="/ask-share" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-                    Ask / Share
+                  <a href="/share" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                    Share
                   </a>
                   <a href="/offers" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
                     Offers
@@ -524,8 +524,8 @@ const Header = () => {
                 </>
               ) : (
                 <>
-                  <a href="/ask-share" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-                    Ask / Share
+                  <a href="/share" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+                    Share
                   </a>
                   <a href="/offers" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
                     Offers
