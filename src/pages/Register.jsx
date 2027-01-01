@@ -9,6 +9,7 @@ import Header from "../component/Header";
 import Footer from "../component/Footer";
 import DynamicAuthImage from "../component/DynamicAuthImage";
 import { peekLoginRedirect, saveLoginRedirect } from "../utils/auth";
+import { resolveImageUrl } from "../utils/avatarHelper";
 
 const Register = ({ isBusiness = false }) => {
   const [loading, setLoading] = useState(false);
@@ -16,7 +17,125 @@ const Register = ({ isBusiness = false }) => {
   const [success, setSuccess] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const isBusinessFlow = Boolean(isBusiness || location.pathname.toLowerCase().includes("/register/business"));
+  const isBusinessFlow = Boolean(
+    isBusiness ||
+    location.pathname.toLowerCase().includes("/register/business") ||
+    location.pathname.toLowerCase().includes("/business-registration")
+  );
+
+  useEffect(() => {
+    if (!isBusinessFlow) return undefined;
+
+    const prevTitle = document.title;
+    document.title = "Register Your Business Online | Showcase Your Business – Connect.in";
+
+    const createdNodes = [];
+    const modifiedNodes = [];
+
+    const setMetaTag = (attrName, attrValue, content) => {
+      let el = document.head.querySelector(`meta[${attrName}="${attrValue}"]`);
+      if (el) {
+        modifiedNodes.push({ el, prevContent: el.getAttribute("content") });
+        el.setAttribute("content", content);
+      } else {
+        el = document.createElement("meta");
+        el.setAttribute(attrName, attrValue);
+        el.setAttribute("content", content);
+        document.head.appendChild(el);
+        createdNodes.push(el);
+      }
+    };
+
+    const setCanonicalLink = (href) => {
+      let el = document.head.querySelector('link[rel="canonical"]');
+      if (el) {
+        modifiedNodes.push({ el, prevHref: el.getAttribute("href"), isLink: true });
+        el.setAttribute("href", href);
+      } else {
+        el = document.createElement("link");
+        el.setAttribute("rel", "canonical");
+        el.setAttribute("href", href);
+        document.head.appendChild(el);
+        createdNodes.push(el);
+      }
+    };
+
+    const applyBannerImageMeta = (imageUrl) => {
+      setMetaTag("property", "og:image", imageUrl);
+      setMetaTag("name", "twitter:image", imageUrl);
+    };
+
+    const defaultBannerUrl = "https://connect.in/logo512.png";
+
+    setMetaTag(
+      "name",
+      "description",
+      "Create your free business profile on Connect.in. Showcase your products and services, connect with potential customers and professionals, and grow your business online."
+    );
+    setMetaTag(
+      "name",
+      "keywords",
+      "register business online, business registration, showcase your business, business listing, business profile, promote business online, find customers, business networking, service providers, freelancer registration, Connect.in"
+    );
+    setMetaTag("name", "robots", "index, follow");
+    setCanonicalLink("https://connect.in/business-registration");
+
+    setMetaTag("property", "og:type", "website");
+    setMetaTag("property", "og:title", "Showcase Your Business on Connect.in");
+    setMetaTag(
+      "property",
+      "og:description",
+      "Create your business profile, showcase your services and get discovered by more customers."
+    );
+    setMetaTag("property", "og:url", "https://connect.in/business-registration");
+    setMetaTag("property", "og:site_name", "Connect.in");
+
+    setMetaTag("name", "twitter:card", "summary_large_image");
+    setMetaTag("name", "twitter:title", "Showcase Your Business on Connect.in");
+    setMetaTag(
+      "name",
+      "twitter:description",
+      "Create your business profile and connect with more customers and professionals."
+    );
+
+    applyBannerImageMeta(defaultBannerUrl);
+
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/api/list/auth-banners`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled) return;
+        const banners = data?.success ? data?.data?.banners || [] : [];
+        const bizBanner =
+          banners.find((b) => b.type === "business_desktop") ||
+          banners.find((b) => b.type === "business_mobile");
+        if (bizBanner?.imageUrl) {
+          const resolved = resolveImageUrl(bizBanner.imageUrl);
+          if (resolved) {
+            applyBannerImageMeta(resolved);
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      document.title = prevTitle;
+      createdNodes.forEach((node) => {
+        if (node.parentNode) node.parentNode.removeChild(node);
+      });
+      modifiedNodes.forEach(({ el, prevContent, prevHref, isLink }) => {
+        if (isLink) {
+          if (prevHref === null) el.removeAttribute("href");
+          else el.setAttribute("href", prevHref);
+        } else if (prevContent === null) {
+          el.removeAttribute("content");
+        } else {
+          el.setAttribute("content", prevContent);
+        }
+      });
+    };
+  }, [isBusinessFlow]);
 
   const scrollToFirstError = () => {
     setTimeout(() => {

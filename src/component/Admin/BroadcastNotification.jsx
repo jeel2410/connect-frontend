@@ -2260,7 +2260,7 @@ function CompletedProfileEmailSection({ savedSettings }) {
             style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 24px", borderRadius: 10, fontSize: 14, fontWeight: 500, opacity: (submitting || loadingCount || userCount === 0) ? 0.6 : 1 }}
           >
             <Send size={16} />
-            {submitting ? "Sending..." : `Send to ${userCount} Completed Profile${userCount !== 1 ? "s" : ""}`}
+            {submitting ? "Sending..." : "Send Completed Profile Mailer"}
           </button>
 
           <button
@@ -2380,7 +2380,7 @@ export default function BroadcastNotification() {
         </div>
       </div>
 
-      <div style={{ maxWidth: 720 }}>
+      <div style={{ width: "100%", maxWidth: 1120 }}>
         <CompletedProfileEmailSection savedSettings={mailerSettings?.completedProfile} />
         <IncompleteProfileEmailSection savedSettings={mailerSettings?.incompleteProfile} />
         <GeneralSmsSection />

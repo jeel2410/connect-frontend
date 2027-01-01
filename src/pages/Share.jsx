@@ -195,6 +195,54 @@ const Share = () => {
     }
   };
 
+  const handleResharePost = async (post, e) => {
+    if (e) e.stopPropagation();
+    const postId = post?._id;
+    if (!postId) return;
+    const token = getCookie('authToken');
+    if (!token) {
+      redirectToLogin('Please log in to reshare');
+      return;
+    }
+    if (!window.confirm('Are you sure you want to reshare this post to your connections?')) {
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/posts/${postId}/reshare`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({})
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        toast.success('Post reshared to your connections!');
+        const rootId = post.sharedPostId?._id || post.sharedPostId || postId;
+        setPosts(prevPosts => {
+          const updated = prevPosts.map(p =>
+            p._id === postId || p._id === rootId
+              ? { ...p, reshareCount: (p.reshareCount || 0) + 1 }
+              : p
+          );
+          return data.data ? [data.data, ...updated] : updated;
+        });
+        if (selectedQuestionDetail && (selectedQuestionDetail._id === postId || selectedQuestionDetail._id === rootId)) {
+          setSelectedQuestionDetail(prev => ({
+            ...prev,
+            reshareCount: (prev.reshareCount || 0) + 1
+          }));
+        }
+      } else {
+        toast.error(data.message || 'Failed to reshare post');
+      }
+    } catch (err) {
+      console.error('Error resharing post:', err);
+      toast.error('Failed to reshare post');
+    }
+  };
+
   const toggleInterestPill = async (topicName) => {
     let updated;
     if (userInterests.some(i => i.toLowerCase() === topicName.toLowerCase())) {
@@ -745,6 +793,7 @@ const Share = () => {
                             onUserClick={handleUserClick}
                             onEditPost={(p) => setEditingPost(p)}
                             onLikePost={handleLikePost}
+                            onResharePost={handleResharePost}
                             currentUserId={currentUserId}
                             isGuest={isGuest}
                             resolveImageUrl={resolveImageUrl}
@@ -764,6 +813,7 @@ const Share = () => {
                     <QuestionDetailView
                       selectedQuestionDetail={selectedQuestionDetail}
                       onLikePost={handleLikePost}
+                      onResharePost={handleResharePost}
                       onUserClick={handleUserClick}
                       onEditPost={(p) => setEditingPost(p)}
                       aiHelpful={aiHelpful}

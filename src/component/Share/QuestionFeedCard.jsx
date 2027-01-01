@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, ThumbsUp, MessageSquare, Eye, Edit3 } from 'lucide-react';
+import { Sparkles, ThumbsUp, MessageSquare, Eye, Edit3, Repeat2 } from 'lucide-react';
 import { renderFormattedPostText, stripMarkdownText } from '../../utils/formatPostText';
 
 const isObjectIdStr = (str) => typeof str === 'string' && /^[0-9a-fA-F]{24}$/.test(str.trim());
@@ -12,6 +12,7 @@ const QuestionFeedCard = ({
   onUserClick,
   onEditPost,
   onLikePost,
+  onResharePost,
   currentUserId,
   isGuest = false,
   resolveImageUrl,
@@ -256,6 +257,28 @@ const QuestionFeedCard = ({
             <Eye size={16} color="#777E90" />
             <span>{viewsCount}</span>
           </div>
+        )}
+        {isSharePost && !isPending && onResharePost && (
+          <button
+            type="button"
+            onClick={(e) => onResharePost(post, e)}
+            title="Reshare to your connections"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              color: '#777E90',
+              fontSize: '13px',
+              fontWeight: '500'
+            }}
+          >
+            <Repeat2 size={16} color="#777E90" />
+            <span>Reshare{post.reshareCount > 0 ? ` (${post.reshareCount})` : ''}</span>
+          </button>
         )}
       </div>
     </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Eye, Sparkles, Info, ThumbsUp, ThumbsDown, MessageSquare, Share2, ChevronDown, ChevronUp, Send, Edit3 } from 'lucide-react';
+import { Eye, Sparkles, Info, ThumbsUp, ThumbsDown, MessageSquare, Share2, Repeat2, ChevronDown, ChevronUp, Send, Edit3 } from 'lucide-react';
 import API_BASE_URL from '../../utils/config';
 import { getCookie, saveLoginRedirect } from '../../utils/auth';
 import { toast } from 'react-toastify';
@@ -12,6 +12,7 @@ const cleanStr = (val, fallback = '') => (!val || typeof val !== 'string' || isO
 const QuestionDetailView = ({
   selectedQuestionDetail,
   onLikePost,
+  onResharePost,
   onUserClick,
   onEditPost,
   aiHelpful,
@@ -512,6 +513,15 @@ const QuestionDetailView = ({
         >
           <Share2 size={18} color="#545A69" /> Share
         </button>
+        {(selectedQuestionDetail.postType === 'share' || selectedQuestionDetail.targetSegments?.postType === 'share') && selectedQuestionDetail.isApproved !== false && onResharePost && (
+          <button
+            type="button"
+            onClick={(e) => onResharePost(selectedQuestionDetail, e)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', color: '#545A69', fontWeight: '600' }}
+          >
+            <Repeat2 size={18} color="#545A69" /> Reshare{selectedQuestionDetail.reshareCount > 0 ? ` (${selectedQuestionDetail.reshareCount})` : ''}
+          </button>
+        )}
       </div>
 
       {/* AI Answer Box */}

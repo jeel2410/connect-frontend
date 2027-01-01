@@ -852,6 +852,16 @@ export default function UserProfileModal({ userId }) {
                 </div>
               )}
 
+              {skills.length > 0 && (
+                <div className="user-profile-detail-section">
+                  <h3 className="user-profile-section-title">Skills</h3>
+                  <div className="user-profile-pill-group">
+                    {skills.map((skill, index) => (
+                      <span key={index} className="user-profile-pill">{skill}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
               {interests.length > 0 && (
                 <div className="user-profile-detail-section">
                   <h3 className="user-profile-section-title">Interest</h3>
@@ -864,20 +874,10 @@ export default function UserProfileModal({ userId }) {
               )}
               {habits.length > 0 && (
                 <div className="user-profile-detail-section">
-                  <h3 className="user-profile-section-title">Habits</h3>
+                  <h3 className="user-profile-section-title">Hobbies and Habits</h3>
                   <div className="user-profile-pill-group">
                     {habits.map((habit, index) => (
                       <span key={index} className="user-profile-pill">{habit}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {skills.length > 0 && (
-                <div className="user-profile-detail-section">
-                  <h3 className="user-profile-section-title">Skills</h3>
-                  <div className="user-profile-pill-group">
-                    {skills.map((skill, index) => (
-                      <span key={index} className="user-profile-pill">{skill}</span>
                     ))}
                   </div>
                 </div>

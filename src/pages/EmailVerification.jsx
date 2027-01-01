@@ -361,7 +361,7 @@ const EmailVerification = () => {
     <div className="auth-page-wrapper">
       <Header />
       <div className="login-page">
-        <DynamicAuthImage />
+        <DynamicAuthImage variant={registrationType === "business" ? "business" : "default"} />
         <div className="login-container">
           <div className="login-content" style={{ maxWidth: "440px", margin: "0 auto", width: "100%" }}>
             {/* Back Button */}

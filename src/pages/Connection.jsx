@@ -1290,12 +1290,19 @@ const Connection = () => {
                                 const isBiz = details.isBusinessProfile === true;
                                 const avatarImg = isBiz ? (resolveImageUrl(details.businessLogo) || "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=200&auto=format&fit=crop") : (resolveImageUrl(details.profileImage) || getAvatar(details.gender, details.dateOfBirth));
                                 const name = isBiz ? details.businessName : (details.fullName || "User");
+                                const memberId = member._id || member.id || member.userId;
                                 return (
                                   <img
-                                    key={member._id || member.id}
+                                    key={memberId || name}
                                     src={avatarImg}
                                     alt={name}
                                     title={name}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (memberId) {
+                                        navigate("/userprofile", { state: { userId: memberId } });
+                                      }
+                                    }}
                                     onError={(e) => {
                                       e.target.onerror = null;
                                       e.target.src = isBiz 
@@ -1309,7 +1316,8 @@ const Connection = () => {
                                       objectFit: isBiz ? 'contain' : 'cover',
                                       backgroundColor: isBiz ? '#fff' : 'transparent',
                                       border: isBiz ? '1px solid #e5e7eb' : '2px solid #fff',
-                                      boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+                                      boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+                                      cursor: memberId ? 'pointer' : 'default'
                                     }}
                                   />
                                 );

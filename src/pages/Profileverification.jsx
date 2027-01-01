@@ -1321,7 +1321,7 @@ const Profileverification = () => {
 
   return (
     <div className="verification-wrapper">
-      <DynamicAuthImage />
+      <DynamicAuthImage variant={formik.values.isBusinessProfile ? "business" : "default"} />
 
       <div className="right-side">
         <div className="container">

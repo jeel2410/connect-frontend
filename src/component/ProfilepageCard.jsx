@@ -452,6 +452,17 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
 
                 <h3>More Information</h3>
 
+                {profileData.skills && profileData.skills.length > 0 && (
+                  <div className="dating-profile-info-group">
+                    <label>Skills</label>
+                    <div className="dating-profile-tags">
+                      {profileData.skills.map((skill, index) => (
+                        <span key={index} className="dating-profile-tag">{skill}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {interests.length > 0 && (
                   <div className="dating-profile-info-group">
                     <label>Interest</label>
@@ -465,7 +476,7 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
 
                 {habits.length > 0 && (
                   <div className="dating-profile-info-group">
-                    <label>Habits</label>
+                    <label>Hobbies and Habits</label>
                     <div className="dating-profile-tags">
                       {habits.map((habit, index) => (
                         <span key={index} className="dating-profile-tag">{habit}</span>
@@ -500,17 +511,6 @@ export default function ProfilepageCard({ profileData: initialProfileData }) {
                     <label>Preferred Language</label>
                     <div className="dating-profile-tags">
                       <span className="dating-profile-tag">{profileData.preferredLanguage}</span>
-                    </div>
-                  </div>
-                )}
-
-                {profileData.skills && profileData.skills.length > 0 && (
-                  <div className="dating-profile-info-group">
-                    <label>Skills</label>
-                    <div className="dating-profile-tags">
-                      {profileData.skills.map((skill, index) => (
-                        <span key={index} className="dating-profile-tag">{skill}</span>
-                      ))}
                     </div>
                   </div>
                 )}

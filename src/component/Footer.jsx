@@ -31,7 +31,7 @@ const Footer = () => {
         <div className="footer-bottom-row">
           <div className="left-section">
             <p className="copyright">
-              copyright © 2026 <span className="highlight">Connect.in</span> All Rights Reserved
+              copyright © 2027 <span className="highlight">Connect.in</span> All Rights Reserved
             </p>
           </div>
           <div className="legal-links">

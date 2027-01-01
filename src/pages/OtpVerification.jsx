@@ -377,11 +377,15 @@ const OtpVerification = () => {
     }
   }, [location.state]);
 
+  const isBusinessFlow =
+    location.state?.registrationType === "business" ||
+    localStorage.getItem("registrationType") === "business";
+
   return (
     <div className="auth-page-wrapper">
       <Header></Header>
       <div className="login-page">
-        <DynamicAuthImage />
+        <DynamicAuthImage variant={isBusinessFlow ? "business" : "default"} />
         <div className="login-container">
 
 
