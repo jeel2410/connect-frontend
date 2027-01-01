@@ -1887,12 +1887,12 @@ export const deleteAllInquiries = async () => {
 };
 
 // Broadcast Offer Email API
-export const broadcastOfferEmail = async ({ title, description, days = 'all', useTemplate = true }) => {
+export const broadcastOfferEmail = async ({ title, description, days = 'all', useTemplate = true, minAge = '', maxAge = '' }) => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-offer`, {
       method: "POST",
       headers: getAuthHeaders(),
-      body: JSON.stringify({ title, description, days, useTemplate }),
+      body: JSON.stringify({ title, description, days, useTemplate, minAge, maxAge }),
     });
     if (!response.ok) {
       const errorData = await response.json();
@@ -2023,9 +2023,12 @@ export const sendIncompleteProfileSms = async (data) => {
  * Get count of all users filtered by registration duration
  * @param {string} days - Duration ('7', '15', '30', '45', 'all')
  */
-export const getGeneralUserCount = async (days = 'all') => {
+export const getGeneralUserCount = async (days = 'all', minAge = '', maxAge = '') => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-user-count?days=${days}`, {
+    const params = new URLSearchParams({ days: String(days) });
+    if (minAge) params.set('minAge', String(minAge));
+    if (maxAge) params.set('maxAge', String(maxAge));
+    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-user-count?${params.toString()}`, {
       method: 'GET',
       headers: getAuthHeaders(),
     });
@@ -2066,9 +2069,12 @@ export const sendGeneralSmsBroadcast = async (data) => {
  * Get count of users with email addresses filtered by registration duration
  * @param {string} days - Duration ('7', '15', '30', '45', 'all')
  */
-export const getTargetedEmailUserCount = async (days = 'all') => {
+export const getTargetedEmailUserCount = async (days = 'all', minAge = '', maxAge = '') => {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-targeted-email-count?days=${days}`, {
+    const params = new URLSearchParams({ days: String(days) });
+    if (minAge) params.set('minAge', String(minAge));
+    if (maxAge) params.set('maxAge', String(maxAge));
+    const response = await fetch(`${API_BASE_URL}/api/admin/notifications/broadcast-targeted-email-count?${params.toString()}`, {
       method: 'GET',
       headers: getAuthHeaders(),
     });

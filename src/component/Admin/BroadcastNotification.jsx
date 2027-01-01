@@ -421,8 +421,46 @@ function PushSection() {
 
 // ─── Offer Email Section ─────────────────────────────────────────────────────
 
+const AGE_OPTIONS = Array.from({ length: 63 }, (_, i) => String(i + 18));
+
+function AgeFilterDropdowns({ minAge, maxAge, onChangeMin, onChangeMax, disabled }) {
+  return (
+    <>
+      <div className="form-groups" style={{ flex: 1, minWidth: 130, marginBottom: 0 }}>
+        <label>Min Age (Optional)</label>
+        <select
+          className="form-input"
+          value={minAge}
+          onChange={(e) => onChangeMin(e.target.value)}
+          disabled={disabled}
+        >
+          <option value="">Any</option>
+          {AGE_OPTIONS.map((age) => (
+            <option key={age} value={age}>{age} yrs</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="form-groups" style={{ flex: 1, minWidth: 130, marginBottom: 0 }}>
+        <label>Max Age (Optional)</label>
+        <select
+          className="form-input"
+          value={maxAge}
+          onChange={(e) => onChangeMax(e.target.value)}
+          disabled={disabled}
+        >
+          <option value="">Any</option>
+          {AGE_OPTIONS.map((age) => (
+            <option key={age} value={age}>{age} yrs</option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+}
+
 const DEFAULT_OFFER_EMAIL_TITLE = "Exclusive Offer for Connect India Members 🎉";
-const DEFAULT_OFFER_EMAIL_BODY = `<h2 style="margin:0 0 8px;color:#081332;font-size:22px;font-weight:700;">Exclusive Offer Just for You! 🎉</h2>
+const DEFAULT_OFFER_EMAIL_BODY = `<h2 style="margin:0 0 12px;color:#081332;font-size:22px;font-weight:700;">Exclusive Offer Just for You! 🎉</h2>
 <p style="margin:0 0 20px;color:#495057;font-size:15px;line-height:1.7;">
   We have an exciting new offer available exclusively for Connect India members. Take advantage of this limited-time benefit today!
 </p>
@@ -437,11 +475,22 @@ const DEFAULT_OFFER_EMAIL_BODY = `<h2 style="margin:0 0 8px;color:#081332;font-s
       </ul>
     </td>
   </tr>
+</table>
+<table cellpadding="0" cellspacing="0" border="0" style="margin:24px auto 0;">
+  <tr>
+    <td align="center" style="border-radius:10px;background:#EC7523;">
+      <a href="https://www.connect.in/offers" target="_blank" style="display:inline-block;padding:14px 32px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:10px;">
+        Explore on Connect India
+      </a>
+    </td>
+  </tr>
 </table>`;
 
 function OfferEmailSection({ savedSettings }) {
   const [formData, setFormData] = useState({
     days: "all",
+    minAge: "",
+    maxAge: "",
     title: DEFAULT_OFFER_EMAIL_TITLE,
     description: DEFAULT_OFFER_EMAIL_BODY,
   });
@@ -451,6 +500,8 @@ function OfferEmailSection({ savedSettings }) {
     if (savedSettings) {
       setFormData((prev) => ({
         days: savedSettings.days || prev.days || "all",
+        minAge: savedSettings.minAge !== undefined ? String(savedSettings.minAge || "") : prev.minAge,
+        maxAge: savedSettings.maxAge !== undefined ? String(savedSettings.maxAge || "") : prev.maxAge,
         title: savedSettings.title ? savedSettings.title : prev.title,
         description: savedSettings.description ? savedSettings.description : prev.description,
       }));
@@ -508,7 +559,7 @@ function OfferEmailSection({ savedSettings }) {
     const fetchCount = async () => {
       try {
         setLoadingCount(true);
-        const response = await getTargetedEmailUserCount(formData.days);
+        const response = await getTargetedEmailUserCount(formData.days, formData.minAge, formData.maxAge);
         if (response.success) {
           setUserCount(response.data.count);
         }
@@ -519,12 +570,15 @@ function OfferEmailSection({ savedSettings }) {
       }
     };
     fetchCount();
-  }, [formData.days]);
+  }, [formData.days, formData.minAge, formData.maxAge]);
 
   const [showPasscodeModal, setShowPasscodeModal] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (formData.minAge && formData.maxAge && Number(formData.minAge) > Number(formData.maxAge)) {
+      return setError("Min Age cannot be greater than Max Age");
+    }
     if (!formData.title.trim()) return setError("Please enter an offer title");
     if (!formData.description.trim()) return setError("Please enter the offer description");
     if (userCount === 0) return setError("No users match the selected criteria");
@@ -540,6 +594,8 @@ function OfferEmailSection({ savedSettings }) {
         title: formData.title.trim(),
         description: formData.description.trim(),
         days: formData.days,
+        minAge: formData.minAge,
+        maxAge: formData.maxAge,
         useTemplate
       });
       if (response.success) {
@@ -573,8 +629,8 @@ function OfferEmailSection({ savedSettings }) {
       <StatusBanner error={error} success={successMsg} />
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: "flex", gap: 20, marginBottom: 20 }}>
-          <div className="form-groups" style={{ flex: 1, marginBottom: 0 }}>
+        <div style={{ display: "flex", gap: 16, marginBottom: 20, flexWrap: "wrap" }}>
+          <div className="form-groups" style={{ flex: 1, minWidth: 170, marginBottom: 0 }}>
             <label>Active Users Window</label>
             <select
               className="form-input"
@@ -589,8 +645,16 @@ function OfferEmailSection({ savedSettings }) {
               <option value="all">All Users (Any time)</option>
             </select>
           </div>
+
+          <AgeFilterDropdowns
+            minAge={formData.minAge}
+            maxAge={formData.maxAge}
+            onChangeMin={(val) => setFormData({ ...formData, minAge: val })}
+            onChangeMax={(val) => setFormData({ ...formData, maxAge: val })}
+            disabled={submitting}
+          />
           
-          <div style={{ flex: 1, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
+          <div style={{ flex: 1, minWidth: 150, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
             <div style={{ background: "#fff", width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
               <Users size={16} style={{ color: "#64748B" }} />
             </div>
@@ -1196,7 +1260,7 @@ function IncompleteProfileSmsSection({ savedSettings }) {
 // ─── General SMS Broadcast Section ───────────────────────────────────────────
 
 function GeneralSmsSection() {
-  const [formData, setFormData] = useState({ days: "all", message: "", templateId: "" });
+  const [formData, setFormData] = useState({ days: "all", minAge: "", maxAge: "", message: "", templateId: "" });
   const [userCount, setUserCount] = useState(0);
   const [loadingCount, setLoadingCount] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1246,7 +1310,7 @@ function GeneralSmsSection() {
     const fetchCount = async () => {
       try {
         setLoadingCount(true);
-        const response = await getGeneralUserCount(formData.days);
+        const response = await getGeneralUserCount(formData.days, formData.minAge, formData.maxAge);
         if (response.success) {
           setUserCount(response.data.count);
         }
@@ -1257,12 +1321,15 @@ function GeneralSmsSection() {
       }
     };
     fetchCount();
-  }, [formData.days]);
+  }, [formData.days, formData.minAge, formData.maxAge]);
 
   const [showPasscodeModal, setShowPasscodeModal] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (formData.minAge && formData.maxAge && Number(formData.minAge) > Number(formData.maxAge)) {
+      return setError("Min Age cannot be greater than Max Age");
+    }
     if (!formData.message.trim() && !formData.templateId.trim()) {
       return setError("Please enter either an SMS message or a Template ID");
     }
@@ -1277,6 +1344,8 @@ function GeneralSmsSection() {
       setSuccessMsg(null);
       const response = await sendGeneralSmsBroadcast({
         days: formData.days,
+        minAge: formData.minAge,
+        maxAge: formData.maxAge,
         message: formData.message.trim(),
         templateId: formData.templateId.trim()
       });
@@ -1311,8 +1380,8 @@ function GeneralSmsSection() {
       <StatusBanner error={error} success={successMsg} />
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: "flex", gap: 20, marginBottom: 20 }}>
-          <div className="form-groups" style={{ flex: 1, marginBottom: 0 }}>
+        <div style={{ display: "flex", gap: 16, marginBottom: 20, flexWrap: "wrap" }}>
+          <div className="form-groups" style={{ flex: 1, minWidth: 170, marginBottom: 0 }}>
             <label>Active Users Window</label>
             <select
               className="form-input"
@@ -1327,8 +1396,16 @@ function GeneralSmsSection() {
               <option value="all">All Users (Any time)</option>
             </select>
           </div>
+
+          <AgeFilterDropdowns
+            minAge={formData.minAge}
+            maxAge={formData.maxAge}
+            onChangeMin={(val) => setFormData({ ...formData, minAge: val })}
+            onChangeMax={(val) => setFormData({ ...formData, maxAge: val })}
+            disabled={submitting}
+          />
           
-          <div style={{ flex: 1, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
+          <div style={{ flex: 1, minWidth: 150, background: "#F8FAFC", borderRadius: 10, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, border: "1px solid #E2E8F0" }}>
             <div style={{ background: "#fff", width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
               <Users size={16} style={{ color: "#64748B" }} />
             </div>
